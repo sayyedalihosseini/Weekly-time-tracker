@@ -317,7 +317,7 @@ function normData(){let ch=0;for(const k in data.s){const v=data.s[k];if(v&&v[1]
  if(ch)save();let cc=0;cats.forEach(c=>{const n=LAT(c.n);if(n!==c.n){c.n=n;cc=1}});if(cc)saveCatsSoon()}
 document.body.classList.toggle('noxp',!!ls('noxp'));
 (()=>{const T=new Map();addEventListener('scroll',e=>{const el=e.target===document?document.documentElement:e.target;if(!el.classList)return;el.classList.add('sc');clearTimeout(T.get(el));T.set(el,setTimeout(()=>el.classList.remove('sc'),1000))},true)})();
-const LATSEL='.nt,#act,#tq,#cn,#ptpl,.pit,.pin,.ptx,#pimpt,.addin,#hn,#hin,#tn,[data-plan],input[data-f="n"]';
+const LATSEL='#hbt,.nt,#act,#tq,#cn,#ptpl,.pit,.pin,.ptx,#pimpt,.addin,#hn,#hin,#tn,[data-plan],input[data-f="n"]';
 document.addEventListener('input',e=>{const t=e.target;if(!t.matches||!t.matches(LATSEL))return;const v=t.value,n=LAT(v);
  if(n!==v){const p=t.selectionStart,d=v.length-n.length;t.value=n;try{t.setSelectionRange(Math.max(0,p-d),Math.max(0,p-d))}catch(x){}}},true);
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -489,7 +489,7 @@ function habCard(){const L=liveH(),t=tday(),st=hStats();
   const its=hItems(h),nd=its.filter(it=>hdays[h.id+':'+it.id+'|'+t]).length;
   const sub=its.length&&!on?`<div class="hsl">${its.map(it=>`<button class="hs ${hdays[h.id+':'+it.id+'|'+t]?'on':''}" data-act="hsub" data-id="${h.id}" data-i="${it.id}"><i></i><span>${esc(it.n)}</span></button>`).join('')}</div>`:'';
   return `<div class="hb ${on?'on':''}" data-id="${h.id}"><span class="hgrip" title="Drag to sort" aria-label="Drag to sort">⠿</span><button class="hck" data-act="hday" data-id="${h.id}" data-d="${t}" aria-label="Done today"></button><button class="hn" data-act="hed" data-id="${h.id}"><span>${esc(h.name)}</span>${its.length?`<small>☑ ${on?its.length:nd}/${its.length}</small>`:''}</button>${sub}</div>`}).join('');
- return `<section class="card hab"><div class="row" style="padding-top:0"><h3 class="grow" style="margin:0">✅ Habits</h3>${st.n?`<span class="hct ${st.d==st.n?'all':''}">${st.d}/${st.n}</span>`:''}</div>
+ return `<section class="card hab"><div class="row" style="padding-top:0"><h3 class="grow" style="margin:0">✅ Habits</h3><button class="pill" data-act="hbe" style="padding:6px 12px;font-size:13px;margin-right:8px">Edit as text</button>${st.n?`<span class="hct ${st.d==st.n?'all':''}">${st.d}/${st.n}</span>`:''}</div>
 ${st.n?`<div class="bar" style="height:6px;margin:2px 0 6px"><span style="width:${st.n?st.d/st.n*100:0}%"></span></div>`:''}${rows?`<div class="hbl">${rows}</div>`:'<p class="empty">Add the habits you want to do every day.</p>'}
 <input class="addin" data-add="h" type="text" maxlength="40" placeholder="+ Add a habit (Enter), or paste a list" enterkeyhint="enter" autocomplete="off"></section>`}
 function hEdit(id){const h=habits.find(x=>x.id==id);if(!h)return;let m=0;for(let k=0;k<30;k++)if(hDone(id,addDays(tday(),-k)))m++;
@@ -561,6 +561,19 @@ document.addEventListener('paste',e=>{const t=e.target;if(!t||!t.matches||!t.mat
  const x=(e.clipboardData||window.clipboardData).getData('text');if(!/\n/.test(String(x).trim()))return;e.preventDefault();
  if(t.id=='hin'){parseBatch(x).forEach(b=>[b.n,...b.sub].forEach(n=>HI.push({id:uid().slice(0,8),n})));hiPaint();t.value='';return}
  addBatch(t.dataset.add,x)});
+function hbText(){return liveH().map(h=>[h.name,...hItems(h).map(i=>'\t'+i.n)].join('\n')).join('\n')}
+function hbSheet(){$('#sheet').innerHTML=`<div><div class="row"><h3 class="grow" style="margin:0">✏️ Edit habits as text</h3><button class="pill" data-act="close">Close</button></div>
+<p class="mut" style="margin:6px 0 0">One habit per line. Indent with Tab (or 2 spaces) for checklist items. Reorder lines to sort, delete a line to remove that habit. Habits that keep their name keep their history.</p>
+<textarea id="hbt" rows="16" spellcheck="false" style="font-family:ui-monospace,Menlo,monospace;font-size:14px;tab-size:2;white-space:pre">${esc(hbText())}</textarea>
+<button class="btn" data-act="hbok">Save</button></div>`;$('#sheet').classList.add('open');
+ const t=$('#hbt');t.addEventListener('keydown',e=>{if(e.key=='Tab'){e.preventDefault();const a=t.selectionStart,b=t.selectionEnd;t.setRangeText('\t',a,b,'end')}})}
+function hbSave(txt){const B=parseBatch(txt),old=liveH(),used=new Set(),res=[];
+ B.forEach(b=>{const h=old.find(x=>!used.has(x.id)&&x.name==b.n);if(h)used.add(h.id);res.push([b,h])});
+ const left=old.filter(x=>!used.has(x.id));res.forEach(r=>{if(r[1]||!left.length)return;const h=left.shift();used.add(h.id);r[1]=h}); // unmatched lines pair in order = rename, keeps history
+ res.forEach(([b,h],k)=>{const oi=h?hItems(h):[],ui=new Set();
+  const items=b.sub.map(n=>{const o=oi.find(i=>!ui.has(i.id)&&i.n==n);if(o){ui.add(o.id);return o}return{id:uid().slice(0,8),n}});
+  if(h)put2('habits',{...strip(h),name:b.n,pos:k,items,del:false});else put2('habits',{id:uid(),name:b.n,pos:k,del:false,items})});
+ old.forEach(h=>{if(!used.has(h.id))put2('habits',{...strip(h),del:true})})}
 function addItem(kind,v){v=LAT(v).trim();if(!v)return;
  if(kind=='h')put2('habits',{id:uid(),name:v,pos:liveH().length?Math.max(...liveH().map(h=>h.pos))+1:0,del:false});
  else put2('todos',{id:uid(),text:v,due:null,done_at:null,pos:-Date.now(),del:false,created_at:new Date().toISOString()});
@@ -1055,6 +1068,8 @@ document.addEventListener('click',async e=>{
  else if(a=='an'){$('#sheet').innerHTML=`<div><div class="row"><h3 class="grow" style="margin:0">📈 Day analysis</h3><button class="pill" data-act="close">Close</button></div>${charts()}</div>`;$('#sheet').classList.add('open')}
  else if(a=='hday'){setHabit(b.dataset.id,b.dataset.d,!hDone(b.dataset.id,b.dataset.d));render()}
  else if(a=='hed')hEdit(b.dataset.id)
+ else if(a=='hbe')hbSheet()
+ else if(a=='hbok'){hbSave($('#hbt').value);closeSheet();render();toast('Habits updated')}
  else if(a=='hsub'){toggleSub(b.dataset.id,b.dataset.i,tday());render()}
  else if(a=='hirm'){HI.splice(+b.dataset.k,1);hiPaint()}
  else if(a=='hiup'){const k=+b.dataset.k;if(k>0){[HI[k-1],HI[k]]=[HI[k],HI[k-1]];hiPaint()}}
