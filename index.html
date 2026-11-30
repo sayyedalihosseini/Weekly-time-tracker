@@ -750,7 +750,7 @@ function vToday(){const s=dayStats(day),pct=Math.round(s.n/64*100),cur=week==mon
  h+=`<div class="chips tc">${noXP?'':chip('XP today',s.xp,'')}${ctrCard()}</div>`;
  h+=`<div class="days">${DN.map((n,i)=>`<button class="${i==day?'on':''}" data-act="day" data-i="${i}">${n}</button>`).join('')}</div>`;
  h+=`<p class="mut">${s.n}/64 slots logged, ${pct}%.${noXP?'':' '+verdict(s.xp)}</p>`;
- h+='<p class="mut kb" style="margin:-6px 0 10px">Keys: ↑↓ move · Enter log · S same as before · Del clear · E report</p>';let L='';
+ h+='<p class="mut kb" style="margin:-6px 0 10px">Keys: ↑↓ move · Enter log · S same as before · C copy · V paste · Del clear · E report</p>';let L='';
  for(let g=0;g<16;g++){L+='<div class="hour">';
   for(let i=g*4;i<g*4+4;i++){const v=data.s[day+'-'+i],c=v&&cats[v[0]];
    L+=`<div data-act="slot" data-i="${i}" class="slot ${c?'has':''} ${i==cur?'cur':''} ${i===fs?'fs':''}" ${c?`style="--c:${col(v[0])}"`:''}><span class="t ${i%4==3?'b':''}">${tm(i)}</span><button class="cb" data-act="slot" data-i="${i}"><span class="cn ${c?'':'ph'}">${c?esc(c.n):'Category'}</span></button><input class="nt" type="text" maxlength="80" data-n="${i}" tabindex="-1" placeholder="Note" value="${v?esc(v[1]||''):''}"></div>`}
@@ -1012,6 +1012,7 @@ const scrollFs=()=>{const e=document.querySelector('.slot.fs');if(e)e.scrollInto
 function moveFs(d){if(fs===null)fs=week==monday()&&day==todayIdx()?curSlot():0;else fs=Math.max(0,Math.min(63,fs+d));
  document.querySelectorAll('.slot.fs').forEach(x=>x.classList.remove('fs'));
  const e=document.querySelector('.slot[data-i="'+fs+'"]');if(e){e.classList.add('fs');e.scrollIntoView({block:'nearest'})}}
+let slotClip=null;
 function sameAs(i,n){const p=prevOf(i);if(!p||!cats[p[0]])return toast('Nothing before this slot');
  for(let k=0;k<=n&&i+k<64;k++)data.s[day+'-'+(i+k)]=[p[0],p[1]||''];save();fs=Math.min(63,i+n+1);render();scrollFs()}
 function doSave(){if(selCat===null)return toast('Pick a category first');const t=LAT($('#act').value).trim(),n=+$('#fill').value;
@@ -1118,6 +1119,10 @@ document.addEventListener('keydown',e=>{
  if(e.key=='Enter'&&t.classList&&t.classList.contains('pin')){e.preventDefault();const sec=t.dataset.sec;pAdd(sec,t.value);render();const n=document.querySelector('.pin[data-sec="'+sec+'"]');if(n)n.focus();return}
  if(e.key=='Enter'&&t.classList&&(t.classList.contains('pit')||(t.classList.contains('ptx')&&tag=='INPUT'))){e.preventDefault();t.blur();return}
  if(e.key=='Enter'&&t.classList&&t.classList.contains('addin')){e.preventDefault();addItem(t.dataset.add,t.value);return}
+ const k=(e.key||'').toLowerCase(),inT=tag=='INPUT'||tag=='TEXTAREA'||tag=='SELECT';
+ if(tab=='today'&&fs!==null&&!inT&&!e.altKey&&(k=='c'||k=='v')&&!String(getSelection()).trim()&&document.querySelector('.slot')){
+  e.preventDefault();if(k=='c'){const v=data.s[day+'-'+fs];if(!v||!cats[v[0]])return toast('Nothing to copy');slotClip=[v[0],v[1]||''];toast('Copied: '+cats[v[0]].n+(v[1]?' · '+v[1]:''))}
+  else{if(!slotClip)return toast('Copy a slot first (C)');data.s[day+'-'+fs]=[slotClip[0],slotClip[1]];save();render();scrollFs()}return}
  if(tab!='today'||!document.querySelector('.slot')||e.metaKey||e.ctrlKey||e.altKey)return;
  if(tag=='INPUT'||tag=='TEXTAREA'||tag=='SELECT'){if(e.key=='Escape'||(e.key=='Enter'&&t.classList.contains('nt')))t.blur();return}
  const mob=matchMedia('(max-width:759px)').matches,mv={ArrowDown:mob?4:1,ArrowUp:mob?-4:-1,ArrowRight:mob?1:0,ArrowLeft:mob?-1:0}[e.key];
