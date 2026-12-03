@@ -729,7 +729,7 @@ function focusEnd(timeUp){if(!FX)return;if(!timeUp)pushDrop('focus:'+FX.t0);if(P
  if(timeUp){try{const A=new (window.AudioContext||window.webkitAudioContext)(),g=A.createGain();g.connect(A.destination);[0,.25,.5].forEach(t=>{const s=A.createOscillator();s.frequency.value=880;s.connect(g);g.gain.setValueAtTime(.15,A.currentTime);s.start(A.currentTime+t);s.stop(A.currentTime+t+.15)})}catch(x){}try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(x){}}
  FX_LAST=F;render();
  $('#sheet').innerHTML=`<div><h3 style="margin:0">${timeUp?'⏰ Time is up':'■ Focus finished'}</h3><p class="mut">${n?n+' slot'+(n==1?'':'s')+' logged as ':'No empty slots to log for '}<b>${esc(F.task)}</b>.</p>${F.ref?`<p style="margin:8px 0 4px">Is it done?</p><div class="two"><button class="btn" data-act="fdone" data-v="2">🟢 Done</button><button class="btn g" data-act="fdone" data-v="1">🟡 Not yet</button></div>`:''}
-<button class="btn g" data-act="fcopy" data-t="${esc(fmsg)}" style="margin-top:10px">📋 Copy summary</button><button class="btn g" data-act="fnext" style="margin-top:10px">🎯 Start next block</button><button class="btn g" data-act="close" style="margin-top:10px">Close</button></div>`;$('#sheet').classList.add('open')}
+<button class="btn g" data-act="fcopy" data-t="${esc(fmsg)}" style="margin-top:10px">📋 Copy summary</button><div class="two" style="margin-top:10px"><button class="btn" data-act="fcont">🔁 Continue same task</button><button class="btn g" data-act="fnext">🎯 Start next block</button></div><button class="btn g" data-act="close" style="margin-top:10px">Close</button></div>`;$('#sheet').classList.add('open')}
 let FX_LAST=null;
 function focusMark(v){const F=FX_LAST;if(!F||!F.ref)return;
  if(F.ref.sec&&week==monday()){const P=getP(todayIdx()),L=P.sec[F.ref.sec],it=L&&L.find(x=>x.id==F.ref.id);if(it){it.s=v;data.p[todayIdx()]=PFX+JSON.stringify(P);save()}}
@@ -1220,6 +1220,7 @@ document.addEventListener('click',async e=>{
  else if(a=='fcancel'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Discard?';return}pushDrop('focus:'+FX.t0);if(PR.fx&&PR.fx.t0==FX.t0){PR.fx=null;savePR()}FX=null;localStorage.removeItem('wtt:focus');$('#focus').classList.remove('open');render()}
  else if(a=='fdone'){focusMark(+b.dataset.v);closeSheet();render()}
  else if(a=='fcopy')fxCopy(b.dataset.t)
+ else if(a=='fcont'){const F=FX_LAST;if(F){FX={t0:Date.now(),dur:F.dur,task:F.task,cat:F.cat,ref:F.ref};ls('focus',FX);PR.fx=FX;savePR();pushJob('focus:'+FX.t0,FX.t0+FX.dur*6e4,'⏰ Focus block done',FX.task+' · '+FX.dur+' MIN. OPEN THE APP TO LOG IT.');fxCopy(fxMsg(FX,0,false));closeSheet();render();focusOverlay()}}
  else if(a=='fnext'){closeSheet();focusSheet()}
  else if(a=='pon')pushOn()
  else if(a=='poff')pushOff()
