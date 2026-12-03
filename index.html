@@ -427,7 +427,7 @@ function sub(){if(!sb||!user||ch)return;const f='user_id=eq.'+user.id;
  ch=sb.channel('wtt-'+user.id)
   .on('postgres_changes',{event:'*',schema:'public',table:'slots',filter:f},p=>onRT('s',p))
   .on('postgres_changes',{event:'*',schema:'public',table:'plans',filter:f},p=>onRT('p',p))
-  .on('postgres_changes',{event:'*',schema:'public',table:'settings',filter:f},p=>{if(p.new&&p.new.cats&&!ls('cd')){cats=p.new.cats;ls('cats',cats)}if(p.new&&p.new.prefs&&typeof p.new.prefs=='object'&&!ls('prd')){PR=p.new.prefs;ls('prefs',PR)}if(p.new&&typeof p.new.plan_tpl=='string'&&!ls('ptpd')){ptpl=p.new.plan_tpl;ls('ptpl',ptpl)}if(p.new&&Array.isArray(p.new.counters)&&!ls('ctd')){ctr=nc(p.new.counters);ls('ctr',ctr)}renderSoft()})
+  .on('postgres_changes',{event:'*',schema:'public',table:'settings',filter:f},p=>{if(p.new&&p.new.cats&&!ls('cd')){cats=p.new.cats;ls('cats',cats)}if(p.new&&p.new.prefs&&typeof p.new.prefs=='object'&&!ls('prd')){PR=p.new.prefs;ls('prefs',PR);fxAdopt()}if(p.new&&typeof p.new.plan_tpl=='string'&&!ls('ptpd')){ptpl=p.new.plan_tpl;ls('ptpl',ptpl)}if(p.new&&Array.isArray(p.new.counters)&&!ls('ctd')){ctr=nc(p.new.counters);ls('ctr',ctr)}renderSoft()})
   .on('postgres_changes',{event:'*',schema:'public',table:'habits',filter:f},p=>onRT2('habits',p))
   .on('postgres_changes',{event:'*',schema:'public',table:'habit_days',filter:f},p=>onRT2('habit_days',p))
   .on('postgres_changes',{event:'*',schema:'public',table:'todos',filter:f},p=>onRT2('todos',p))
@@ -674,7 +674,7 @@ const af=()=>({...AFD,...(PR.af||{})}),ev=()=>({...EVD,...(PR.ev||{})});
 const hm2m=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+(m||0)};
 async function savePR(){ls('prefs',PR);ls('prd',1);if(sb&&user){const{error}=await sb.from('settings').update({prefs:PR,updated_at:new Date().toISOString()}).eq('user_id',user.id);if(!error)localStorage.removeItem('wtt:prd')}}
 async function loadPR(){if(!(sb&&user))return;try{const{data:r,error}=await sb.from('settings').select('prefs').maybeSingle();if(error)return;
- if(ls('prd'))savePR();else if(r&&r.prefs&&typeof r.prefs=='object'){PR=r.prefs;ls('prefs',PR);autoFill();renderSoft()}}catch(x){}}
+ if(ls('prd'))savePR();else if(r&&r.prefs&&typeof r.prefs=='object'){PR=r.prefs;ls('prefs',PR);autoFill();fxAdopt();renderSoft()}}catch(x){}}
 function autoFill(){const A=af();if(!A.on||week!=monday()||!cats[A.cat]||cats[A.cat].x)return;
  const d=todayIdx(),d0=new Date();d0.setHours(0,0,0,0);const from=Math.max(ls('aflast')||0,d0.getTime()),now=Date.now();
  let ch=0;if(A.days[d]){const a=hm2m(A.from),b=hm2m(A.to);
@@ -711,7 +711,7 @@ const hmT=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':
 const fxMsg=(F,end,done)=>done?`✅ Finished focus: ${F.task} · ${Math.max(1,Math.round((end-F.t0)/6e4))} min (${hmT(F.t0)}–${hmT(end)})`:`🎯 Starting focus: ${F.task} · ${F.dur} min (${hmT(F.t0)}–${hmT(F.t0+F.dur*6e4)})`;
 function fxCopy(t){copyText(t).then(ok=>toast(ok===false?'Could not copy':'Copied: '+t.slice(0,40)+'…'))}
 function focusStart(){const txt=LAT(($('#ftx').value||'').trim()),pick=FS.C&&FS.C[FS.i];const task=txt||(pick&&pick.t);if(!task)return toast('Pick or type a task');
- const cat=+$('#fcat').value;ls('fcat',cat);FX={t0:Date.now(),dur:FS.dur,task,cat,ref:txt?null:pick.ref};ls('focus',FX);
+ const cat=+$('#fcat').value;ls('fcat',cat);FX={t0:Date.now(),dur:FS.dur,task,cat,ref:txt?null:pick.ref};ls('focus',FX);PR.fx=FX;savePR();
  if(FX.ref&&FX.ref.sec&&week==monday()){const P=getP(todayIdx()),L=P.sec[FX.ref.sec],it=L&&L.find(x=>x.id==FX.ref.id);if(it&&(it.s||0)==0){it.s=1;data.p[todayIdx()]=PFX+JSON.stringify(P);save()}}
  pushJob('focus:'+FX.t0,FX.t0+FX.dur*6e4,'⏰ Focus block done',FX.task+' · '+FX.dur+' MIN. OPEN THE APP TO LOG IT.');fxCopy(fxMsg(FX,0,false));closeSheet();FS.i=-1;render();focusOverlay()}
 function focusOverlay(){let o=$('#focus');if(!o){o=document.createElement('div');o.id='focus';document.body.appendChild(o)}
@@ -724,7 +724,7 @@ function focusTick(){if(!FX)return;const left=FX.t0+FX.dur*6e4-Date.now();
 function focusFill(t0,t1){if(week!=monday())return 0;const d=todayIdx(),d0=new Date();d0.setHours(0,0,0,0);let n=0;
  for(let i=0;i<64;i++){const s0=d0.getTime()+(480+15*i)*6e4,s1=s0+9e5,ov=Math.min(t1,s1)-Math.max(t0,s0);if(ov>=7.5*6e4&&!data.s[d+'-'+i]){data.s[d+'-'+i]=[FX.cat,FX.task.slice(0,40)];n++}}
  if(n)save();return n}
-function focusEnd(timeUp){if(!FX)return;if(!timeUp)pushDrop('focus:'+FX.t0);const fend=Math.min(Date.now(),FX.t0+FX.dur*6e4),fmsg=fxMsg(FX,fend,true);if(!timeUp)fxCopy(fmsg);const n=focusFill(FX.t0,Math.min(Date.now(),FX.t0+FX.dur*6e4)),F=FX;FX=null;localStorage.removeItem('wtt:focus');
+function focusEnd(timeUp){if(!FX)return;if(!timeUp)pushDrop('focus:'+FX.t0);if(PR.fx&&PR.fx.t0==FX.t0){PR.fx=null;savePR()}const fend=Math.min(Date.now(),FX.t0+FX.dur*6e4),fmsg=fxMsg(FX,fend,true);if(!timeUp)fxCopy(fmsg);const n=focusFill(FX.t0,Math.min(Date.now(),FX.t0+FX.dur*6e4)),F=FX;FX=null;localStorage.removeItem('wtt:focus');
  const o=$('#focus');if(o)o.classList.remove('open');
  if(timeUp){try{const A=new (window.AudioContext||window.webkitAudioContext)(),g=A.createGain();g.connect(A.destination);[0,.25,.5].forEach(t=>{const s=A.createOscillator();s.frequency.value=880;s.connect(g);g.gain.setValueAtTime(.15,A.currentTime);s.start(A.currentTime+t);s.stop(A.currentTime+t+.15)})}catch(x){}try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(x){}}
  FX_LAST=F;render();
@@ -734,6 +734,9 @@ let FX_LAST=null;
 function focusMark(v){const F=FX_LAST;if(!F||!F.ref)return;
  if(F.ref.sec&&week==monday()){const P=getP(todayIdx()),L=P.sec[F.ref.sec],it=L&&L.find(x=>x.id==F.ref.id);if(it){it.s=v;data.p[todayIdx()]=PFX+JSON.stringify(P);save()}}
  const x=F.ref.tid&&tOf(F.ref.tid);if(x&&(v==2)!==!!x.done_at)put2('todos',{...strip(x),done_at:v==2?new Date().toISOString():null})}
+function fxAdopt(){const r=PR.fx&&PR.fx.t0?PR.fx:null;
+ if(r&&(!FX||FX.t0!==r.t0)){FX=r;ls('focus',FX);if(Date.now()>=FX.t0+FX.dur*6e4)focusEnd(true);else{render();toast('🎯 Focus running from your other device')}}
+ else if(!r&&FX&&FX.t0<Date.now()-5e3){FX=null;localStorage.removeItem('wtt:focus');const o=$('#focus');if(o)o.classList.remove('open');render()}}
 function evCheck(){const E=ev();if(!E.on||FX||document.hidden)return;const n=new Date(),m=n.getHours()*60+n.getMinutes(),t=iso(n);
  if(m<hm2m(E.at)||ls('fauto')===t)return;if($('#sheet').classList.contains('open'))return;ls('fauto',t);focusSheet()}
 // ---- push notifications (server sends them via Supabase cron, so they arrive with the app closed) ----
@@ -1214,7 +1217,7 @@ document.addEventListener('click',async e=>{
  else if(a=='fgo')focusStart()
  else if(a=='fstop')focusEnd(false)
  else if(a=='fhide'){$('#focus').classList.remove('open');render()}
- else if(a=='fcancel'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Discard?';return}pushDrop('focus:'+FX.t0);FX=null;localStorage.removeItem('wtt:focus');$('#focus').classList.remove('open');render()}
+ else if(a=='fcancel'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Discard?';return}pushDrop('focus:'+FX.t0);if(PR.fx&&PR.fx.t0==FX.t0){PR.fx=null;savePR()}FX=null;localStorage.removeItem('wtt:focus');$('#focus').classList.remove('open');render()}
  else if(a=='fdone'){focusMark(+b.dataset.v);closeSheet();render()}
  else if(a=='fcopy')fxCopy(b.dataset.t)
  else if(a=='fnext'){closeSheet();focusSheet()}
@@ -1273,7 +1276,7 @@ document.addEventListener('keydown',e=>{
  let cm=monday();
  const wake=()=>{if(document.hidden)return;
   if(monday()!=cm){const old=cm;cm=monday();if(week==old){week=cm;day=todayIdx();loadWeek();return}}
-  hgTick();pushReports();flush().then(pull).then(applyTpl).then(()=>{autoFill();evCheck()});flush2().then(pull2)};
+  hgTick();pushReports();flush().then(pull).then(applyTpl).then(()=>{autoFill();evCheck()});loadPR();flush2().then(pull2)};
  document.addEventListener('visibilitychange',wake);addEventListener('online',wake);addEventListener('focus',wake);
  if(sb&&!user&&!offline)render();else boot();
  setTimeout(()=>{if(FX){if(Date.now()>=FX.t0+FX.dur*6e4)focusEnd(true);else focusOverlay()}else evCheck()},1500);
