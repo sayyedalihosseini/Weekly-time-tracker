@@ -294,6 +294,18 @@ body.noxp .set>input[data-f="xp"],body.noxp .set.mut>span:nth-child(3){visibilit
 @media(max-width:759px){.vhab .hab{margin-left:-18px;margin-right:-18px;border-radius:0;padding-left:16px;padding-right:16px}}
 .pi .pit{font-family:inherit!important;font-size:14px!important;font-weight:500!important;letter-spacing:normal!important;line-height:1.3!important;color:var(--tx)}
 @media(max-width:759px){.pi .pit{font-size:16px!important}}
+#focus{position:fixed;inset:0;z-index:60;background:var(--bg);display:none;align-items:center;justify-content:center;padding:24px}
+#focus.open{display:flex}
+.fxin{width:100%;max-width:520px;text-align:center}
+.fxt{font-size:26px;margin:8px 0 18px;overflow-wrap:anywhere}
+.fxc{font-size:88px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1}
+.fxb{height:10px;margin:22px 0 26px}
+.fxa{display:grid;gap:10px}.fxa .btn{margin:0}
+.fxgo{margin-top:14px}.fxpill{margin-top:14px;width:100%;padding:12px;font-size:15px;background:var(--ac);color:var(--on)}
+.fcl{max-height:38vh;overflow:auto}.fci.on{background:var(--ac);color:var(--on)}
+.afd{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}.afd .pill{padding:7px 12px}
+.aft{display:flex;gap:10px;margin-top:8px}.aft label{flex:1;font-size:12px;color:var(--mu);font-weight:600}.aft input{margin-top:4px}
+.afw.off,.aft.off{opacity:.4;pointer-events:none}
 </style>
 </head>
 <body>
@@ -319,7 +331,7 @@ function normData(){let ch=0;for(const k in data.s){const v=data.s[k];if(v&&v[1]
  if(ch)save();let cc=0;cats.forEach(c=>{const n=LAT(c.n);if(n!==c.n){c.n=n;cc=1}});if(cc)saveCatsSoon()}
 document.body.classList.toggle('noxp',!!ls('noxp'));
 (()=>{const T=new Map();addEventListener('scroll',e=>{const el=e.target===document?document.documentElement:e.target;if(!el.classList)return;el.classList.add('sc');clearTimeout(T.get(el));T.set(el,setTimeout(()=>el.classList.remove('sc'),1000))},true)})();
-const LATSEL='#hbt,.nt,#act,#tq,#cn,#ptpl,.pit,.pin,.ptx,#pimpt,.addin,#hn,#hin,#tn,[data-plan],input[data-f="n"]';
+const LATSEL='#ftx,[data-af="note"],#hbt,.nt,#act,#tq,#cn,#ptpl,.pit,.pin,.ptx,#pimpt,.addin,#hn,#hin,#tn,[data-plan],input[data-f="n"]';
 document.addEventListener('input',e=>{const t=e.target;if(!t.matches||!t.matches(LATSEL))return;const v=t.value,n=LAT(v);
  if(n!==v){const p=t.selectionStart,d=v.length-n.length;t.value=n;try{t.setSelectionRange(Math.max(0,p-d),Math.max(0,p-d))}catch(x){}}},true);
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -413,7 +425,7 @@ function sub(){if(!sb||!user||ch)return;const f='user_id=eq.'+user.id;
  ch=sb.channel('wtt-'+user.id)
   .on('postgres_changes',{event:'*',schema:'public',table:'slots',filter:f},p=>onRT('s',p))
   .on('postgres_changes',{event:'*',schema:'public',table:'plans',filter:f},p=>onRT('p',p))
-  .on('postgres_changes',{event:'*',schema:'public',table:'settings',filter:f},p=>{if(p.new&&p.new.cats&&!ls('cd')){cats=p.new.cats;ls('cats',cats)}if(p.new&&typeof p.new.plan_tpl=='string'&&!ls('ptpd')){ptpl=p.new.plan_tpl;ls('ptpl',ptpl)}if(p.new&&Array.isArray(p.new.counters)&&!ls('ctd')){ctr=nc(p.new.counters);ls('ctr',ctr)}renderSoft()})
+  .on('postgres_changes',{event:'*',schema:'public',table:'settings',filter:f},p=>{if(p.new&&p.new.cats&&!ls('cd')){cats=p.new.cats;ls('cats',cats)}if(p.new&&p.new.prefs&&typeof p.new.prefs=='object'&&!ls('prd')){PR=p.new.prefs;ls('prefs',PR)}if(p.new&&typeof p.new.plan_tpl=='string'&&!ls('ptpd')){ptpl=p.new.plan_tpl;ls('ptpl',ptpl)}if(p.new&&Array.isArray(p.new.counters)&&!ls('ctd')){ctr=nc(p.new.counters);ls('ctr',ctr)}renderSoft()})
   .on('postgres_changes',{event:'*',schema:'public',table:'habits',filter:f},p=>onRT2('habits',p))
   .on('postgres_changes',{event:'*',schema:'public',table:'habit_days',filter:f},p=>onRT2('habit_days',p))
   .on('postgres_changes',{event:'*',schema:'public',table:'todos',filter:f},p=>onRT2('todos',p))
@@ -653,11 +665,77 @@ document.addEventListener('input',e=>{const t=e.target;if(!t.classList)return;
  else if(t.classList.contains('ptx')){const P=getP();P[t.dataset.k]=t.value;setP(P)}});
 document.addEventListener('paste',e=>{const t=e.target;if(!t||!t.classList||!t.classList.contains('pin'))return;const x=(e.clipboardData||window.clipboardData).getData('text');
  if(!/\n/.test(String(x).trim()))return;e.preventDefault();pAdd(t.dataset.sec,x);render();const n=document.querySelector('.pin[data-sec="'+t.dataset.sec+'"]');if(n)n.focus()});
-async function loadWeek(){data=ls('w2:'+week)||{s:{},p:{}};base[week]=clone(data);render();loadCarry();await flush();await pull();applyTpl();prefetchPrev().then(()=>{if(tab=='week')renderSoft()})}
+// ---- prefs (synced): auto-fill fixed hours + evening focus prompt ----
+let PR=ls('prefs')||{};
+const AFD={on:false,days:[1,1,1,1,1,0,0],from:'08:15',to:'19:00',cat:0,note:''},EVD={on:true,at:'19:00'};
+const af=()=>({...AFD,...(PR.af||{})}),ev=()=>({...EVD,...(PR.ev||{})});
+const hm2m=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+(m||0)};
+async function savePR(){ls('prefs',PR);ls('prd',1);if(sb&&user){const{error}=await sb.from('settings').update({prefs:PR,updated_at:new Date().toISOString()}).eq('user_id',user.id);if(!error)localStorage.removeItem('wtt:prd')}}
+async function loadPR(){if(!(sb&&user))return;try{const{data:r,error}=await sb.from('settings').select('prefs').maybeSingle();if(error)return;
+ if(ls('prd'))savePR();else if(r&&r.prefs&&typeof r.prefs=='object'){PR=r.prefs;ls('prefs',PR);autoFill();renderSoft()}}catch(x){}}
+function autoFill(){const A=af();if(!A.on||week!=monday()||!cats[A.cat]||cats[A.cat].x)return;
+ const d=todayIdx(),d0=new Date();d0.setHours(0,0,0,0);const from=Math.max(ls('aflast')||0,d0.getTime()),now=Date.now();
+ let ch=0;if(A.days[d]){const a=hm2m(A.from),b=hm2m(A.to);
+  for(let i=0;i<64;i++){const s0=480+15*i,s1=s0+15,te=d0.getTime()+s1*6e4;if(s0<a||s1>b||te>now||te<=from)continue;const k=d+'-'+i;if(!data.s[k]){data.s[k]=[A.cat,LAT(A.note||'')];ch=1}}}
+ ls('aflast',now);if(ch){save();renderSoft()}}
+const vAutoSet=()=>{const A=af(),E=ev();return `<div class="card"><h3>🔁 Auto-fill fixed hours</h3><p class="mut" style="margin:0 0 10px">Fills empty slots by itself as the time passes, for example your lab hours. It never overwrites what you logged, and a slot you clear stays empty.</p>
+<div class="seg"><button data-act="afon" data-v="1" class="${A.on?'on':''}">On</button><button data-act="afon" data-v="0" class="${A.on?'':'on'}">Off</button></div>
+<div class="afw ${A.on?'':'off'}"><div class="afd">${DN.map((n,i)=>`<button class="pill ${A.days[i]?'on':''}" data-act="afday" data-d="${i}">${n}</button>`).join('')}</div>
+<div class="aft"><label>From<input type="time" step="900" min="08:00" max="24:00" data-af="from" value="${A.from}"></label><label>To<input type="time" step="900" min="08:00" max="23:59" data-af="to" value="${A.to}"></label></div>
+<label class="ptl">Category</label><select data-af="cat" style="margin-top:6px">${cats.map((c,i)=>c.x?'':`<option value="${i}" ${i==A.cat?'selected':''}>${esc(c.n)}</option>`).join('')}</select>
+<label class="ptl">Note (optional)</label><input type="text" data-af="note" maxlength="40" value="${esc(A.note)}" placeholder="e.g. LAB"></div></div>
+<div class="card"><h3>🎯 Evening focus</h3><p class="mut" style="margin:0 0 10px">After this time, the first time you open the app it asks for your next focus block.</p>
+<div class="seg"><button data-act="evon" data-v="1" class="${E.on?'on':''}">On</button><button data-act="evon" data-v="0" class="${E.on?'':'on'}">Off</button></div>
+<div class="aft ${E.on?'':'off'}"><label>From<input type="time" step="900" data-ev="at" value="${E.at}"></label></div></div>`};
+document.addEventListener('change',e=>{const t=e.target;if(!t.dataset)return;
+ if(t.dataset.af){PR.af={...af(),[t.dataset.af]:t.dataset.af=='cat'?+t.value:t.dataset.af=='note'?LAT(t.value).trim():t.value};localStorage.removeItem('wtt:aflast');savePR();autoFill()}
+ else if(t.dataset.ev){PR.ev={...ev(),[t.dataset.ev]:t.value};savePR()}});
+
+// ---- focus timer: pick a task, run 15-60 min, slots fill themselves ----
+let FX=ls('focus');
+function focusCands(){const P=week==monday()?getP(todayIdx()):fixP({}),o=[];
+ SECS.forEach(([k,l,e])=>P.sec[k].forEach(it=>{if(itStat(it)!=2)o.push({t:itText(it),ref:{sec:k,id:it.id,tid:it.tid||null},lab:e})}));
+ const inP=new Set(o.map(x=>x.ref.tid).filter(Boolean));tLists().open.forEach(x=>{if(!inP.has(x.id))o.push({t:x.text,ref:{tid:x.id},lab:'📝'})});return o}
+let FS={i:-1,dur:25};
+function focusSheet(){if(FX)return focusOverlay();const C=focusCands(),fc=ls('fcat')??af().cat;FS.C=C;
+ $('#sheet').innerHTML=`<div><div class="row"><h3 class="grow" style="margin:0">🎯 Next focus block</h3><button class="pill" data-act="close">Later</button></div>
+<p class="mut" style="margin:4px 0 8px">Pick one thing. The slots fill in by themselves while you work.</p>
+<div class="fcl">${C.map((x,i)=>`<button class="hrw fci ${FS.i==i?'on':''}" data-act="fpick" data-i="${i}"><span>${x.lab} ${esc(x.t)}</span></button>`).join('')||'<p class="mut">No open plan items or tasks. Type one below.</p>'}</div>
+<input id="ftx" type="text" maxlength="80" placeholder="…or type what you will do" autocomplete="off">
+<div class="seg" style="margin:12px 0 4px">${[15,25,45,60].map(m=>`<button data-act="fdur" data-m="${m}" class="${FS.dur==m?'on':''}">${m} min</button>`).join('')}</div>
+<select id="fcat" style="margin-top:8px">${cats.map((c,i)=>c.x?'':`<option value="${i}" ${i==fc?'selected':''}>${esc(c.n)}</option>`).join('')}</select>
+<button class="btn" data-act="fgo">▶ Start</button></div>`;$('#sheet').classList.add('open')}
+function focusStart(){const txt=LAT(($('#ftx').value||'').trim()),pick=FS.C&&FS.C[FS.i];const task=txt||(pick&&pick.t);if(!task)return toast('Pick or type a task');
+ const cat=+$('#fcat').value;ls('fcat',cat);FX={t0:Date.now(),dur:FS.dur,task,cat,ref:txt?null:pick.ref};ls('focus',FX);
+ if(FX.ref&&FX.ref.sec&&week==monday()){const P=getP(todayIdx()),L=P.sec[FX.ref.sec],it=L&&L.find(x=>x.id==FX.ref.id);if(it&&(it.s||0)==0){it.s=1;data.p[todayIdx()]=PFX+JSON.stringify(P);save()}}
+ closeSheet();FS.i=-1;render();focusOverlay()}
+function focusOverlay(){let o=$('#focus');if(!o){o=document.createElement('div');o.id='focus';document.body.appendChild(o)}
+ o.innerHTML=`<div class="fxin"><p class="mut" style="margin:0">Focus · ${FX.dur} min</p><h2 class="fxt">${esc(FX.task)}</h2><div class="fxc">--:--</div><div class="bar fxb"><span></span></div>
+<div class="fxa"><button class="btn" data-act="fstop">■ Finish now</button><button class="btn g" data-act="fhide">Hide</button><button class="btn g" data-act="fcancel">Cancel</button></div></div>`;o.classList.add('open');focusTick()}
+function focusTick(){if(!FX)return;const left=FX.t0+FX.dur*6e4-Date.now();
+ const c=$('#focus .fxc');if(c){const s=Math.max(0,Math.ceil(left/1e3));c.textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');$('#focus .fxb span').style.width=Math.min(100,(1-left/(FX.dur*6e4))*100)+'%'}
+ const pill=$('.fxpill');if(pill){const s=Math.max(0,Math.ceil(left/6e4));pill.textContent='🎯 '+s+' min left'}
+ if(left<=0)focusEnd(true)}
+function focusFill(t0,t1){if(week!=monday())return 0;const d=todayIdx(),d0=new Date();d0.setHours(0,0,0,0);let n=0;
+ for(let i=0;i<64;i++){const s0=d0.getTime()+(480+15*i)*6e4,s1=s0+9e5,ov=Math.min(t1,s1)-Math.max(t0,s0);if(ov>=7.5*6e4&&!data.s[d+'-'+i]){data.s[d+'-'+i]=[FX.cat,FX.task.slice(0,40)];n++}}
+ if(n)save();return n}
+function focusEnd(timeUp){if(!FX)return;const n=focusFill(FX.t0,Math.min(Date.now(),FX.t0+FX.dur*6e4)),F=FX;FX=null;localStorage.removeItem('wtt:focus');
+ const o=$('#focus');if(o)o.classList.remove('open');
+ if(timeUp){try{const A=new (window.AudioContext||window.webkitAudioContext)(),g=A.createGain();g.connect(A.destination);[0,.25,.5].forEach(t=>{const s=A.createOscillator();s.frequency.value=880;s.connect(g);g.gain.setValueAtTime(.15,A.currentTime);s.start(A.currentTime+t);s.stop(A.currentTime+t+.15)})}catch(x){}try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(x){}}
+ FX_LAST=F;render();
+ $('#sheet').innerHTML=`<div><h3 style="margin:0">${timeUp?'⏰ Time is up':'■ Focus finished'}</h3><p class="mut">${n?n+' slot'+(n==1?'':'s')+' logged as ':'No empty slots to log for '}<b>${esc(F.task)}</b>.</p>${F.ref?`<p style="margin:8px 0 4px">Is it done?</p><div class="two"><button class="btn" data-act="fdone" data-v="2">🟢 Done</button><button class="btn g" data-act="fdone" data-v="1">🟡 Not yet</button></div>`:''}
+<button class="btn g" data-act="fnext" style="margin-top:10px">🎯 Start next block</button><button class="btn g" data-act="close" style="margin-top:10px">Close</button></div>`;$('#sheet').classList.add('open')}
+let FX_LAST=null;
+function focusMark(v){const F=FX_LAST;if(!F||!F.ref)return;
+ if(F.ref.sec&&week==monday()){const P=getP(todayIdx()),L=P.sec[F.ref.sec],it=L&&L.find(x=>x.id==F.ref.id);if(it){it.s=v;data.p[todayIdx()]=PFX+JSON.stringify(P);save()}}
+ const x=F.ref.tid&&tOf(F.ref.tid);if(x&&(v==2)!==!!x.done_at)put2('todos',{...strip(x),done_at:v==2?new Date().toISOString():null})}
+function evCheck(){const E=ev();if(!E.on||FX||document.hidden)return;const n=new Date(),m=n.getHours()*60+n.getMinutes(),t=iso(n);
+ if(m<hm2m(E.at)||ls('fauto')===t)return;if($('#sheet').classList.contains('open'))return;ls('fauto',t);focusSheet()}
+async function loadWeek(){data=ls('w2:'+week)||{s:{},p:{}};base[week]=clone(data);render();loadCarry();await flush();await pull();applyTpl();autoFill();prefetchPrev().then(()=>{if(tab=='week')renderSoft()})}
 async function boot(){
  if(sb&&user){
   const{data:r}=await sb.from('settings').select('cats').maybeSingle();if(ls('cd'))saveCats();else if(r){cats=r.cats;ls('cats',cats)}else saveCats();
-  loadCtr();loadPtpl();
+  loadCtr();loadPtpl();loadPR();
   if(ls('uid')!=user.id){ // first time this device meets this account: upload what is stored locally (adds only)
    const q=ls('q')||{};
    for(let n=0;n<localStorage.length;n++){const k=localStorage.key(n);if(!k.startsWith('wtt:w2:'))continue;const w=k.slice(7),d=JSON.parse(localStorage[k]);
@@ -699,7 +777,7 @@ function hgSpin(instant){document.querySelectorAll('.hgw').forEach(w=>{
   if(instant){w.style.transition='none';w.style.transform='rotate('+hgRot+'deg)';void w.offsetWidth;w.style.transition=''}
   else w.style.transform='rotate('+hgRot+'deg)'});
  if(!instant){document.querySelectorAll('.hg').forEach(e=>e.classList.add('fl'));clearTimeout(hgFl);hgFl=setTimeout(()=>document.querySelectorAll('.hg').forEach(e=>e.classList.remove('fl')),1700)}}
-function hgTick(snap){const s=hgState();
+function hgTick(snap){const s=hgState();focusTick();if(new Date().getSeconds()==0)autoFill();
  if(hgReady&&tab=='glass'&&lastTrio!==trioKey()){render();return}
  if(hgK!==s.k){const one=hgK!==null&&s.k===hgK+1&&!snap&&!document.hidden&&document.querySelector('.hg');
   hgK=s.k;if(one){hgRot+=180;hgSpin(false)}else{hgRot=(s.k%2)*180;hgSpin(true)}}
@@ -724,7 +802,7 @@ function dlPaint(){const n=new Date(),m=n.getHours()*60+n.getMinutes()+n.getSeco
  document.querySelectorAll('.dlr').forEach(r=>{const T=+r.dataset.h*60,left=T-m,f=Math.min(1,Math.max(0,(m-480)/(T-480))),v=r.querySelector('.dlv');
   const x=left<=0?'passed':left<60?Math.ceil(left)+' min':Math.floor(left/60)+' h '+String(Math.floor(left%60)).padStart(2,'0')+' min';
   if(v.textContent!==x)v.textContent=x;r.classList.toggle('past',left<=0);r.querySelector('u').style.width=(f*100).toFixed(1)+'%'})}
-function hgCard(big,pg){return `<div class="card hgcard ${pg?'pg':''}">${pg?'':'<h3>⏳ Hourglass</h3>'}<div class="hg ${big?'hgbig':''}"><div class="hgw" style="transform:rotate(${hgRot}deg)">${HGSVG}</div><div class="hgm">--:--</div><div class="hgn mut"> </div><div class="mut" style="font-size:12px">${hg.every==60?'Hourly':'15-minute'} glass</div></div>${DLH}</div>`}
+function hgCard(big,pg){return `<div class="card hgcard ${pg?'pg':''}">${pg?'':'<h3>⏳ Hourglass</h3>'}<div class="hg ${big?'hgbig':''}"><div class="hgw" style="transform:rotate(${hgRot}deg)">${HGSVG}</div><div class="hgm">--:--</div><div class="hgn mut"> </div><div class="mut" style="font-size:12px">${hg.every==60?'Hourly':'15-minute'} glass</div></div>${DLH}${FX?`<button class="pill fxpill" data-act="fopen">🎯</button>`:'<button class="btn fxgo" data-act="fopen">🎯 Start focus</button>'}</div>`}
 const nowSlot=()=>{const n=new Date();return Math.floor((n.getHours()*60+n.getMinutes()+n.getSeconds()/60-495)/15)+1};
 const trioKey=()=>monday()+'|'+todayIdx()+'|'+nowSlot();
 function vTrio(){lastTrio=trioKey();const c=nowSlot(),dd=week==monday()?data:(ls('w2:'+monday())||{s:{}}),dy=todayIdx();
@@ -750,7 +828,7 @@ function vToday(){const s=dayStats(day),pct=Math.round(s.n/64*100),cur=week==mon
  h+=`<div class="chips tc">${noXP?'':chip('XP today',s.xp,'')}${ctrCard()}</div>`;
  h+=`<div class="days">${DN.map((n,i)=>`<button class="${i==day?'on':''}" data-act="day" data-i="${i}">${n}</button>`).join('')}</div>`;
  h+=`<p class="mut">${s.n}/64 slots logged, ${pct}%.${noXP?'':' '+verdict(s.xp)}</p>`;
- h+='<p class="mut kb" style="margin:-6px 0 10px">Keys: ↑↓ move · Enter log · S same as before · C copy · V paste · Del clear · E report</p>';let L='';
+ h+='<p class="mut kb" style="margin:-6px 0 10px">Keys: ↑↓ move · Enter log · F focus · S same as before · C copy · V paste · Del clear · E report</p>';let L='';
  for(let g=0;g<16;g++){L+='<div class="hour">';
   for(let i=g*4;i<g*4+4;i++){const v=data.s[day+'-'+i],c=v&&cats[v[0]];
    L+=`<div data-act="slot" data-i="${i}" class="slot ${c?'has':''} ${i==cur?'cur':''} ${i===fs?'fs':''}" ${c?`style="--c:${col(v[0])}"`:''}><span class="t ${i%4==3?'b':''}">${tm(i)}</span><button class="cb" data-act="slot" data-i="${i}"><span class="cn ${c?'':'ph'}">${c?esc(c.n):'Category'}</span></button><input class="nt" type="text" maxlength="80" data-n="${i}" tabindex="-1" placeholder="Note" value="${v?esc(v[1]||''):''}"></div>`}
@@ -806,7 +884,7 @@ function vWeek(){const W=weekStats(),tot=Math.max(0,carry+W.t.xp),lvl=Math.floor
  return h+'</div>'}
 
 let noXP=!!ls('noxp');
-function vSetup(){let h=head('Setup','Appearance, hourglass, categories, account')+vTheme()+vHgSet()+`<div class="card"><h3>⚡ XP and levels</h3><p class="mut" style="margin:0 0 10px">Hide all XP, level and score items in the app.</p><div class="seg"><button data-act="noxp" data-v="0" class="${noXP?'':'on'}">Show</button><button data-act="noxp" data-v="1" class="${noXP?'on':''}">Hide</button></div></div>`;
+function vSetup(){let h=head('Setup','Appearance, hourglass, categories, account')+vTheme()+vHgSet()+vAutoSet()+`<div class="card"><h3>⚡ XP and levels</h3><p class="mut" style="margin:0 0 10px">Hide all XP, level and score items in the app.</p><div class="seg"><button data-act="noxp" data-v="0" class="${noXP?'':'on'}">Show</button><button data-act="noxp" data-v="1" class="${noXP?'on':''}">Hide</button></div></div>`;
  const wi=cats.findIndex((c,i)=>isW(i));
  h+=`<div class="card"><h3>🏷️ Categories</h3><p class="mut" style="margin:0 0 6px">Renaming changes the name on all past entries too. Removing hides a category from the picker, but its old entries stay.</p><div class="set mut" style="margin:0"><span></span><span>Name</span><span>XP</span><span>Focus</span><span></span></div>${cats.map((c,i)=>c.x?'':`<div class="set"><input type="color" class="cp" value="${col(i)}" data-ci="${i}" data-f="c" aria-label="Color for ${esc(c.n)}"><input type="text" value="${esc(c.n)}" data-ci="${i}" data-f="n"><input type="number" value="${c.xp}" data-ci="${i}" data-f="xp"><input type="checkbox" ${c.f?'checked':''} data-ci="${i}" data-f="f"><button class="pill cdl" data-act="cdl" data-i="${i}" aria-label="Remove ${esc(c.n)}">✕</button></div>`).join('')}
 <button class="btn g" data-act="cadd" style="margin-top:10px">+ Add category</button>
@@ -1096,6 +1174,18 @@ document.addEventListener('click',async e=>{
  else if(a=='wrc'){const t=weekReport(b.dataset.w);if(t)copyText(t).then(ok=>toast(ok===false?'Copy failed':'Week report copied'))}
  else if(a=='wrt'){wrOpen=!wrOpen;render()}
  else if(a=='noxp'){noXP=b.dataset.v=='1';noXP?ls('noxp',1):localStorage.removeItem('wtt:noxp');document.body.classList.toggle('noxp',noXP);render()}
+ else if(a=='afon'){PR.af={...af(),on:b.dataset.v=='1'};localStorage.removeItem('wtt:aflast');savePR();autoFill();render()}
+ else if(a=='afday'){const A=af(),D=[...A.days];D[+b.dataset.d]=D[+b.dataset.d]?0:1;PR.af={...A,days:D};savePR();autoFill();render()}
+ else if(a=='evon'){PR.ev={...ev(),on:b.dataset.v=='1'};savePR();render()}
+ else if(a=='fopen'){FX?focusOverlay():focusSheet()}
+ else if(a=='fpick'){FS.i=+b.dataset.i;document.querySelectorAll('.fci').forEach((x,k)=>x.classList.toggle('on',k==FS.i));$('#ftx').value=''}
+ else if(a=='fdur'){FS.dur=+b.dataset.m;document.querySelectorAll('[data-act=fdur]').forEach(x=>x.classList.toggle('on',x===b))}
+ else if(a=='fgo')focusStart()
+ else if(a=='fstop')focusEnd(false)
+ else if(a=='fhide'){$('#focus').classList.remove('open');render()}
+ else if(a=='fcancel'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Discard?';return}FX=null;localStorage.removeItem('wtt:focus');$('#focus').classList.remove('open');render()}
+ else if(a=='fdone'){focusMark(+b.dataset.v);closeSheet();render()}
+ else if(a=='fnext'){closeSheet();focusSheet()}
  else if(a=='ctr')ctrSheet(+b.dataset.i)
  else if(a=='cmode'){CM=b.dataset.m;document.querySelectorAll('[data-act=cmode]').forEach(x=>x.classList.toggle('on',x.dataset.m==CM))}
  else if(a=='csave')ctrSave()
@@ -1130,6 +1220,7 @@ document.addEventListener('keydown',e=>{
  if(mv){e.preventDefault();moveFs(mv)}
  else if(e.key=='Enter'&&fs!==null&&tag!='BUTTON'){e.preventDefault();openSheet(fs)}
  else if(e.key=='e'||e.key=='E'){e.preventDefault();openReport()}
+ else if(e.key=='f'||e.key=='F'){e.preventDefault();FX?focusOverlay():focusSheet()}
  else if((e.key=='s'||e.key=='S')&&fs!==null){e.preventDefault();sameAs(fs,0)}
  else if((e.key=='Delete'||e.key=='Backspace')&&fs!==null){e.preventDefault();delete data.s[day+'-'+fs];save();render();scrollFs()}
 });
@@ -1145,9 +1236,10 @@ document.addEventListener('keydown',e=>{
  let cm=monday();
  const wake=()=>{if(document.hidden)return;
   if(monday()!=cm){const old=cm;cm=monday();if(week==old){week=cm;day=todayIdx();loadWeek();return}}
-  hgTick();pushReports();flush().then(pull).then(applyTpl);flush2().then(pull2)};
+  hgTick();pushReports();flush().then(pull).then(applyTpl).then(()=>{autoFill();evCheck()});flush2().then(pull2)};
  document.addEventListener('visibilitychange',wake);addEventListener('online',wake);addEventListener('focus',wake);
  if(sb&&!user&&!offline)render();else boot();
+ setTimeout(()=>{if(FX){if(Date.now()>=FX.t0+FX.dur*6e4)focusEnd(true);else focusOverlay()}else evCheck()},1500);
 })();
 </script>
 </body>
