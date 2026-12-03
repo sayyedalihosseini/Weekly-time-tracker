@@ -832,10 +832,11 @@ function render(){normData();
  if((tab=='habits'||tab=='tasks')&&!phone())tab='today';
  syncNav();
  if(sb&&!user&&!offline){$('#app').innerHTML='<div class="narrow">'+vAuth()+'</div>';return}
- const y=scrollY,os=$('.slots'),osk=week+'|'+day;if(os&&sKey===osk)sST=os.scrollTop;
+ const y=scrollY,os=$('.slots'),osk=week+'|'+day,CSC=['.c-td','.c-hb','.c-th','.c-pl','.dgrid aside.hgcol','.dgrid aside.mid'],csc=CSC.map(q=>{const e=$(q);return e?e.scrollTop:0});if(os&&sKey===osk)sST=os.scrollTop;
  $('#app').innerHTML=(b=>tab=='today'||tab=='week'?b:`<div class="narrow">${b}</div>`)(({today:vToday,week:vWeek,glass:vGlassPage,setup:vSetup,habits:vHabits,tasks:vTasks})[tab]());
  document.querySelectorAll('textarea[data-plan]').forEach(autoh);
  const ns=$('.slots');if(ns){setSo();if(sKey===osk&&sST!==null)ns.scrollTop=sST;else{const c=ns.querySelector('.slot.cur');ns.scrollTop=c?Math.max(0,c.offsetTop-ns.offsetTop-ns.clientHeight/3):0}sKey=osk;sST=ns.scrollTop}
+ CSC.forEach((q,k)=>{const e=$(q);if(e&&csc[k])e.scrollTop=csc[k]});
  hgTick();
  scrollTo(0,y)}
 let sKey=null,sST=null;
