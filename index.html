@@ -306,6 +306,8 @@ body.noxp .set>input[data-f="xp"],body.noxp .set.mut>span:nth-child(3){visibilit
 .afd{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}.afd .pill{padding:7px 12px}
 .aft{display:flex;gap:10px;margin-top:8px}.aft label{flex:1;font-size:12px;color:var(--mu);font-weight:600}.aft input{margin-top:4px}
 .afw.off,.aft.off{opacity:.4;pointer-events:none}
+.rmr{display:grid;grid-template-columns:128px minmax(0,1fr) 36px;gap:6px;align-items:center;margin-top:6px}.rmr input{margin:0!important;padding:10px!important;font-size:14px!important}.rmr .pill{padding:6px 0}
+@media(max-width:759px){.rmr input{font-size:16px!important}}
 </style>
 </head>
 <body>
@@ -331,7 +333,7 @@ function normData(){let ch=0;for(const k in data.s){const v=data.s[k];if(v&&v[1]
  if(ch)save();let cc=0;cats.forEach(c=>{const n=LAT(c.n);if(n!==c.n){c.n=n;cc=1}});if(cc)saveCatsSoon()}
 document.body.classList.toggle('noxp',!!ls('noxp'));
 (()=>{const T=new Map();addEventListener('scroll',e=>{const el=e.target===document?document.documentElement:e.target;if(!el.classList)return;el.classList.add('sc');clearTimeout(T.get(el));T.set(el,setTimeout(()=>el.classList.remove('sc'),1000))},true)})();
-const LATSEL='#ftx,[data-af="note"],#hbt,.nt,#act,#tq,#cn,#ptpl,.pit,.pin,.ptx,#pimpt,.addin,#hn,#hin,#tn,[data-plan],input[data-f="n"]';
+const LATSEL='input[data-rm="m"],#ftx,[data-af="note"],#hbt,.nt,#act,#tq,#cn,#ptpl,.pit,.pin,.ptx,#pimpt,.addin,#hn,#hin,#tn,[data-plan],input[data-f="n"]';
 document.addEventListener('input',e=>{const t=e.target;if(!t.matches||!t.matches(LATSEL))return;const v=t.value,n=LAT(v);
  if(n!==v){const p=t.selectionStart,d=v.length-n.length;t.value=n;try{t.setSelectionRange(Math.max(0,p-d),Math.max(0,p-d))}catch(x){}}},true);
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -711,7 +713,7 @@ function fxCopy(t){copyText(t).then(ok=>toast(ok===false?'Could not copy':'Copie
 function focusStart(){const txt=LAT(($('#ftx').value||'').trim()),pick=FS.C&&FS.C[FS.i];const task=txt||(pick&&pick.t);if(!task)return toast('Pick or type a task');
  const cat=+$('#fcat').value;ls('fcat',cat);FX={t0:Date.now(),dur:FS.dur,task,cat,ref:txt?null:pick.ref};ls('focus',FX);
  if(FX.ref&&FX.ref.sec&&week==monday()){const P=getP(todayIdx()),L=P.sec[FX.ref.sec],it=L&&L.find(x=>x.id==FX.ref.id);if(it&&(it.s||0)==0){it.s=1;data.p[todayIdx()]=PFX+JSON.stringify(P);save()}}
- fxCopy(fxMsg(FX,0,false));closeSheet();FS.i=-1;render();focusOverlay()}
+ pushJob('focus:'+FX.t0,FX.t0+FX.dur*6e4,'⏰ Focus block done',FX.task+' · '+FX.dur+' MIN. OPEN THE APP TO LOG IT.');fxCopy(fxMsg(FX,0,false));closeSheet();FS.i=-1;render();focusOverlay()}
 function focusOverlay(){let o=$('#focus');if(!o){o=document.createElement('div');o.id='focus';document.body.appendChild(o)}
  o.innerHTML=`<div class="fxin"><p class="mut" style="margin:0">Focus · ${FX.dur} min</p><h2 class="fxt">${esc(FX.task)}</h2><div class="fxc">--:--</div><div class="bar fxb"><span></span></div>
 <div class="fxa"><button class="btn" data-act="fstop">■ Finish now</button><button class="btn g" data-act="fhide">Hide</button><button class="btn g" data-act="fcancel">Cancel</button></div></div>`;o.classList.add('open');focusTick()}
@@ -722,7 +724,7 @@ function focusTick(){if(!FX)return;const left=FX.t0+FX.dur*6e4-Date.now();
 function focusFill(t0,t1){if(week!=monday())return 0;const d=todayIdx(),d0=new Date();d0.setHours(0,0,0,0);let n=0;
  for(let i=0;i<64;i++){const s0=d0.getTime()+(480+15*i)*6e4,s1=s0+9e5,ov=Math.min(t1,s1)-Math.max(t0,s0);if(ov>=7.5*6e4&&!data.s[d+'-'+i]){data.s[d+'-'+i]=[FX.cat,FX.task.slice(0,40)];n++}}
  if(n)save();return n}
-function focusEnd(timeUp){if(!FX)return;const fend=Math.min(Date.now(),FX.t0+FX.dur*6e4),fmsg=fxMsg(FX,fend,true);if(!timeUp)fxCopy(fmsg);const n=focusFill(FX.t0,Math.min(Date.now(),FX.t0+FX.dur*6e4)),F=FX;FX=null;localStorage.removeItem('wtt:focus');
+function focusEnd(timeUp){if(!FX)return;if(!timeUp)pushDrop('focus:'+FX.t0);const fend=Math.min(Date.now(),FX.t0+FX.dur*6e4),fmsg=fxMsg(FX,fend,true);if(!timeUp)fxCopy(fmsg);const n=focusFill(FX.t0,Math.min(Date.now(),FX.t0+FX.dur*6e4)),F=FX;FX=null;localStorage.removeItem('wtt:focus');
  const o=$('#focus');if(o)o.classList.remove('open');
  if(timeUp){try{const A=new (window.AudioContext||window.webkitAudioContext)(),g=A.createGain();g.connect(A.destination);[0,.25,.5].forEach(t=>{const s=A.createOscillator();s.frequency.value=880;s.connect(g);g.gain.setValueAtTime(.15,A.currentTime);s.start(A.currentTime+t);s.stop(A.currentTime+t+.15)})}catch(x){}try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(x){}}
  FX_LAST=F;render();
@@ -734,6 +736,32 @@ function focusMark(v){const F=FX_LAST;if(!F||!F.ref)return;
  const x=F.ref.tid&&tOf(F.ref.tid);if(x&&(v==2)!==!!x.done_at)put2('todos',{...strip(x),done_at:v==2?new Date().toISOString():null})}
 function evCheck(){const E=ev();if(!E.on||FX||document.hidden)return;const n=new Date(),m=n.getHours()*60+n.getMinutes(),t=iso(n);
  if(m<hm2m(E.at)||ls('fauto')===t)return;if($('#sheet').classList.contains('open'))return;ls('fauto',t);focusSheet()}
+// ---- push notifications (server sends them via Supabase cron, so they arrive with the app closed) ----
+const VAPID='BB408g72nUSfU7XM0I6S68FeSiRy4OSbCtfzSOHpgaSaBW_rxaibkvlG-Xk9hPWbWc3PuzMrSQp2t9NsrGPForo';
+const REMD=[{t:'19:30',m:'🏠 ARRIVED? OPEN YOUR PLAN AND PICK THE FIRST BLOCK.'},{t:'21:00',m:'📝 LOG THE LAST 1.5 HOURS.'},{t:'22:30',m:'✅ TICK HABITS AND PLAN TOMORROW.'}];
+const rems=()=>Array.isArray(PR.rem)?PR.rem:REMD;
+let pushSt='?';
+const b64u=s=>{const p='='.repeat((4-s.length%4)%4),b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...b].map(c=>c.charCodeAt(0)))};
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+async function pushState(){if(!('serviceWorker' in navigator)||!('PushManager' in window))return pushSt=/iPhone|iPad/.test(navigator.userAgent)&&!standalone()?'home':'no';
+ if(Notification.permission=='denied')return pushSt='denied';try{const r=await navigator.serviceWorker.ready,s=await r.pushManager.getSubscription();pushSt=s&&Notification.permission=='granted'?'on':'off'}catch(e){pushSt='off'}return pushSt}
+async function pushOn(){if(!(sb&&user))return toast('Sign in first, so the server can reach you');
+ try{const p=await Notification.requestPermission();if(p!='granted'){pushSt='denied';render();return toast('Notifications are blocked')}
+  const r=await navigator.serviceWorker.ready;let s=await r.pushManager.getSubscription();if(!s)s=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID)});
+  const j=s.toJSON(),{error}=await sb.from('push_subs').upsert({user_id:user.id,endpoint:j.endpoint,sub:j});if(error)throw error;
+  if(!Array.isArray(PR.rem))PR.rem=REMD;PR.tz=Intl.DateTimeFormat().resolvedOptions().timeZone;PR.notif=true;savePR();pushSt='on';render();toast('Notifications on')}
+ catch(e){toast('Could not turn on: '+((e&&e.message)||e))}}
+async function pushOff(){try{const r=await navigator.serviceWorker.ready,s=await r.pushManager.getSubscription();if(s){if(sb&&user)await sb.from('push_subs').delete().eq('user_id',user.id).eq('endpoint',s.endpoint);await s.unsubscribe()}}catch(e){}pushSt='off';render()}
+function pushJob(key,at,title,body){if(!(sb&&user))return;sb.from('push_jobs').upsert({user_id:user.id,key,send_at:new Date(at).toISOString(),title,body,sent:false}).then(()=>{})}
+function pushDrop(key){if(sb&&user)sb.from('push_jobs').delete().eq('user_id',user.id).eq('key',key).eq('sent',false).then(()=>{})}
+const vPushSet=()=>{const R=rems(),st={on:'On on this device ✓',off:'Off on this device',denied:'Blocked. Allow it in iPhone Settings → Notifications.',home:'On iPhone: add the app to the Home Screen and open it from there first.',no:'This browser does not support push.','?':'Checking…'}[pushSt];
+ return `<div class="card"><h3>🔔 Notifications</h3><p class="mut" style="margin:0 0 10px">Sent by the server, so they arrive even when the app is closed. Each device needs its own "Turn on".</p>
+<p style="margin:0 0 10px;font-weight:600">${st}</p>
+${pushSt=='on'?`<div class="two"><button class="btn g" data-act="ptest">Send a test</button><button class="btn g" data-act="poff">Turn off</button></div>`:pushSt=='off'||pushSt=='?'?`<button class="btn" data-act="pon">Turn on notifications</button>`:''}
+<label class="ptl">Daily reminders</label>${R.map((r,i)=>`<div class="rmr"><input type="time" step="300" value="${r.t}" data-rm="t" data-i="${i}"><input type="text" maxlength="80" value="${esc(r.m)}" data-rm="m" data-i="${i}"><button class="pill" data-act="rmdel" data-i="${i}" aria-label="Remove">✕</button></div>`).join('')}
+<button class="btn g" data-act="rmadd" style="margin-top:8px">+ Add reminder</button>
+<p class="mut" style="margin:10px 0 0">A focus block also sends "⏰ Focus block done" when its time is up.</p></div>`};
+document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!t.dataset.rm)return;const R=rems().map(x=>({...x}));R[+t.dataset.i][t.dataset.rm]=t.dataset.rm=='m'?LAT(t.value).trim():t.value;PR.rem=R;PR.tz=Intl.DateTimeFormat().resolvedOptions().timeZone;savePR()});
 async function loadWeek(){data=ls('w2:'+week)||{s:{},p:{}};base[week]=clone(data);render();loadCarry();await flush();await pull();applyTpl();autoFill();prefetchPrev().then(()=>{if(tab=='week')renderSoft()})}
 async function boot(){
  if(sb&&user){
@@ -887,7 +915,7 @@ function vWeek(){const W=weekStats(),tot=Math.max(0,carry+W.t.xp),lvl=Math.floor
  return h+'</div>'}
 
 let noXP=!!ls('noxp');
-function vSetup(){let h=head('Setup','Appearance, hourglass, categories, account')+vTheme()+vHgSet()+vAutoSet()+`<div class="card"><h3>⚡ XP and levels</h3><p class="mut" style="margin:0 0 10px">Hide all XP, level and score items in the app.</p><div class="seg"><button data-act="noxp" data-v="0" class="${noXP?'':'on'}">Show</button><button data-act="noxp" data-v="1" class="${noXP?'on':''}">Hide</button></div></div>`;
+function vSetup(){if(pushSt=='?')pushState().then(()=>{if(tab=='setup')render()});let h=head('Setup','Appearance, hourglass, categories, account')+vTheme()+vHgSet()+vAutoSet()+vPushSet()+`<div class="card"><h3>⚡ XP and levels</h3><p class="mut" style="margin:0 0 10px">Hide all XP, level and score items in the app.</p><div class="seg"><button data-act="noxp" data-v="0" class="${noXP?'':'on'}">Show</button><button data-act="noxp" data-v="1" class="${noXP?'on':''}">Hide</button></div></div>`;
  const wi=cats.findIndex((c,i)=>isW(i));
  h+=`<div class="card"><h3>🏷️ Categories</h3><p class="mut" style="margin:0 0 6px">Renaming changes the name on all past entries too. Removing hides a category from the picker, but its old entries stay.</p><div class="set mut" style="margin:0"><span></span><span>Name</span><span>XP</span><span>Focus</span><span></span></div>${cats.map((c,i)=>c.x?'':`<div class="set"><input type="color" class="cp" value="${col(i)}" data-ci="${i}" data-f="c" aria-label="Color for ${esc(c.n)}"><input type="text" value="${esc(c.n)}" data-ci="${i}" data-f="n"><input type="number" value="${c.xp}" data-ci="${i}" data-f="xp"><input type="checkbox" ${c.f?'checked':''} data-ci="${i}" data-f="f"><button class="pill cdl" data-act="cdl" data-i="${i}" aria-label="Remove ${esc(c.n)}">✕</button></div>`).join('')}
 <button class="btn g" data-act="cadd" style="margin-top:10px">+ Add category</button>
@@ -1186,10 +1214,15 @@ document.addEventListener('click',async e=>{
  else if(a=='fgo')focusStart()
  else if(a=='fstop')focusEnd(false)
  else if(a=='fhide'){$('#focus').classList.remove('open');render()}
- else if(a=='fcancel'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Discard?';return}FX=null;localStorage.removeItem('wtt:focus');$('#focus').classList.remove('open');render()}
+ else if(a=='fcancel'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Discard?';return}pushDrop('focus:'+FX.t0);FX=null;localStorage.removeItem('wtt:focus');$('#focus').classList.remove('open');render()}
  else if(a=='fdone'){focusMark(+b.dataset.v);closeSheet();render()}
  else if(a=='fcopy')fxCopy(b.dataset.t)
  else if(a=='fnext'){closeSheet();focusSheet()}
+ else if(a=='pon')pushOn()
+ else if(a=='poff')pushOff()
+ else if(a=='ptest'){pushJob('test:'+Date.now(),Date.now(),'🔔 Test notification','IT WORKS. THIS ARRIVES EVEN WHEN THE APP IS CLOSED.');toast('Sent. It arrives within about a minute.')}
+ else if(a=='rmadd'){PR.rem=[...rems(),{t:'20:00',m:'⏳ TIME CHECK'}];savePR();render()}
+ else if(a=='rmdel'){const R=[...rems()];R.splice(+b.dataset.i,1);PR.rem=R;savePR();render()}
  else if(a=='ctr')ctrSheet(+b.dataset.i)
  else if(a=='cmode'){CM=b.dataset.m;document.querySelectorAll('[data-act=cmode]').forEach(x=>x.classList.toggle('on',x.dataset.m==CM))}
  else if(a=='csave')ctrSave()
