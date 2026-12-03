@@ -705,10 +705,13 @@ function focusSheet(){if(FX)return focusOverlay();const C=focusCands(),fc=ls('fc
 <div class="seg" style="margin:12px 0 4px">${[15,25,45,60].map(m=>`<button data-act="fdur" data-m="${m}" class="${FS.dur==m?'on':''}">${m} min</button>`).join('')}</div>
 <select id="fcat" style="margin-top:8px">${cats.map((c,i)=>c.x?'':`<option value="${i}" ${i==fc?'selected':''}>${esc(c.n)}</option>`).join('')}</select>
 <button class="btn" data-act="fgo">▶ Start</button></div>`;$('#sheet').classList.add('open')}
+const hmT=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const fxMsg=(F,end,done)=>done?`✅ Finished focus: ${F.task} · ${Math.max(1,Math.round((end-F.t0)/6e4))} min (${hmT(F.t0)}–${hmT(end)})`:`🎯 Starting focus: ${F.task} · ${F.dur} min (${hmT(F.t0)}–${hmT(F.t0+F.dur*6e4)})`;
+function fxCopy(t){copyText(t).then(ok=>toast(ok===false?'Could not copy':'Copied: '+t.slice(0,40)+'…'))}
 function focusStart(){const txt=LAT(($('#ftx').value||'').trim()),pick=FS.C&&FS.C[FS.i];const task=txt||(pick&&pick.t);if(!task)return toast('Pick or type a task');
  const cat=+$('#fcat').value;ls('fcat',cat);FX={t0:Date.now(),dur:FS.dur,task,cat,ref:txt?null:pick.ref};ls('focus',FX);
  if(FX.ref&&FX.ref.sec&&week==monday()){const P=getP(todayIdx()),L=P.sec[FX.ref.sec],it=L&&L.find(x=>x.id==FX.ref.id);if(it&&(it.s||0)==0){it.s=1;data.p[todayIdx()]=PFX+JSON.stringify(P);save()}}
- closeSheet();FS.i=-1;render();focusOverlay()}
+ fxCopy(fxMsg(FX,0,false));closeSheet();FS.i=-1;render();focusOverlay()}
 function focusOverlay(){let o=$('#focus');if(!o){o=document.createElement('div');o.id='focus';document.body.appendChild(o)}
  o.innerHTML=`<div class="fxin"><p class="mut" style="margin:0">Focus · ${FX.dur} min</p><h2 class="fxt">${esc(FX.task)}</h2><div class="fxc">--:--</div><div class="bar fxb"><span></span></div>
 <div class="fxa"><button class="btn" data-act="fstop">■ Finish now</button><button class="btn g" data-act="fhide">Hide</button><button class="btn g" data-act="fcancel">Cancel</button></div></div>`;o.classList.add('open');focusTick()}
@@ -719,12 +722,12 @@ function focusTick(){if(!FX)return;const left=FX.t0+FX.dur*6e4-Date.now();
 function focusFill(t0,t1){if(week!=monday())return 0;const d=todayIdx(),d0=new Date();d0.setHours(0,0,0,0);let n=0;
  for(let i=0;i<64;i++){const s0=d0.getTime()+(480+15*i)*6e4,s1=s0+9e5,ov=Math.min(t1,s1)-Math.max(t0,s0);if(ov>=7.5*6e4&&!data.s[d+'-'+i]){data.s[d+'-'+i]=[FX.cat,FX.task.slice(0,40)];n++}}
  if(n)save();return n}
-function focusEnd(timeUp){if(!FX)return;const n=focusFill(FX.t0,Math.min(Date.now(),FX.t0+FX.dur*6e4)),F=FX;FX=null;localStorage.removeItem('wtt:focus');
+function focusEnd(timeUp){if(!FX)return;const fend=Math.min(Date.now(),FX.t0+FX.dur*6e4),fmsg=fxMsg(FX,fend,true);if(!timeUp)fxCopy(fmsg);const n=focusFill(FX.t0,Math.min(Date.now(),FX.t0+FX.dur*6e4)),F=FX;FX=null;localStorage.removeItem('wtt:focus');
  const o=$('#focus');if(o)o.classList.remove('open');
  if(timeUp){try{const A=new (window.AudioContext||window.webkitAudioContext)(),g=A.createGain();g.connect(A.destination);[0,.25,.5].forEach(t=>{const s=A.createOscillator();s.frequency.value=880;s.connect(g);g.gain.setValueAtTime(.15,A.currentTime);s.start(A.currentTime+t);s.stop(A.currentTime+t+.15)})}catch(x){}try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(x){}}
  FX_LAST=F;render();
  $('#sheet').innerHTML=`<div><h3 style="margin:0">${timeUp?'⏰ Time is up':'■ Focus finished'}</h3><p class="mut">${n?n+' slot'+(n==1?'':'s')+' logged as ':'No empty slots to log for '}<b>${esc(F.task)}</b>.</p>${F.ref?`<p style="margin:8px 0 4px">Is it done?</p><div class="two"><button class="btn" data-act="fdone" data-v="2">🟢 Done</button><button class="btn g" data-act="fdone" data-v="1">🟡 Not yet</button></div>`:''}
-<button class="btn g" data-act="fnext" style="margin-top:10px">🎯 Start next block</button><button class="btn g" data-act="close" style="margin-top:10px">Close</button></div>`;$('#sheet').classList.add('open')}
+<button class="btn g" data-act="fcopy" data-t="${esc(fmsg)}" style="margin-top:10px">📋 Copy summary</button><button class="btn g" data-act="fnext" style="margin-top:10px">🎯 Start next block</button><button class="btn g" data-act="close" style="margin-top:10px">Close</button></div>`;$('#sheet').classList.add('open')}
 let FX_LAST=null;
 function focusMark(v){const F=FX_LAST;if(!F||!F.ref)return;
  if(F.ref.sec&&week==monday()){const P=getP(todayIdx()),L=P.sec[F.ref.sec],it=L&&L.find(x=>x.id==F.ref.id);if(it){it.s=v;data.p[todayIdx()]=PFX+JSON.stringify(P);save()}}
@@ -1185,6 +1188,7 @@ document.addEventListener('click',async e=>{
  else if(a=='fhide'){$('#focus').classList.remove('open');render()}
  else if(a=='fcancel'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Discard?';return}FX=null;localStorage.removeItem('wtt:focus');$('#focus').classList.remove('open');render()}
  else if(a=='fdone'){focusMark(+b.dataset.v);closeSheet();render()}
+ else if(a=='fcopy')fxCopy(b.dataset.t)
  else if(a=='fnext'){closeSheet();focusSheet()}
  else if(a=='ctr')ctrSheet(+b.dataset.i)
  else if(a=='cmode'){CM=b.dataset.m;document.querySelectorAll('[data-act=cmode]').forEach(x=>x.classList.toggle('on',x.dataset.m==CM))}
