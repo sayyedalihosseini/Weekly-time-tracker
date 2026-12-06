@@ -631,7 +631,7 @@ function planCard(){const P=getP(),all=SECS.flatMap(([k])=>P.sec[k]),dn=all.filt
  const sec=SECS.map(([k,l,e])=>`<div class="ps" data-sec="${k}"><div class="psh"><span>${e} ${l}</span><button class="pill" data-act="pfrom" data-sec="${k}">+ To-do</button></div>
 ${P.sec[k].map(it=>{const s=itStat(it),lk=!!(it.tid&&tOf(it.tid));return `<div class="pi s${s}" data-sec="${k}" data-id="${it.id}"><span class="pdg" draggable="true" title="Drag">⠿</span><button class="st s${s}" data-act="pst" data-sec="${k}" data-id="${it.id}" title="${STN[s]} (tap to change)" aria-label="${STN[s]}"></button>${lk?`<button class="pit plk" data-act="ted" data-id="${it.tid}">${esc(itText(it))}<small>📝</small></button>`:`<input class="pit" type="text" maxlength="80" value="${esc(it.t)}" data-sec="${k}" data-id="${it.id}" enterkeyhint="done">`}<button class="px" data-act="pdel" data-sec="${k}" data-id="${it.id}" aria-label="Remove">×</button></div>`}).join('')}
 <input class="pin" type="text" maxlength="80" data-sec="${k}" placeholder="+ Add" enterkeyhint="enter" autocomplete="off"></div>`).join('');
- return `<section class="card plan pc ${planShut?'shut':''}"><div class="wch" style="margin-bottom:4px"><h3>📋 Plan for ${day==todayIdx()&&week==monday()?'today':DN[day]}</h3><span class="wcv grow" style="text-align:right">${all.length?dn+'/'+all.length+' ✓':''}</span><button class="pill" data-act="pimp" title="Paste a text plan">Import</button><button class="pill pt" data-act="pt">${planShut?'Show':'Hide'}</button></div>
+ return `<section class="card plan pc ${planShut?'shut':''}"><div class="wch" style="margin-bottom:4px"><h3>📋 Plan for ${day==todayIdx()&&week==monday()?'today':DN[day]}</h3><span class="wcv grow" style="text-align:right">${all.length?dn+'/'+all.length+' ✓':''}</span><button class="pill" data-act="pcopy" title="Copy the plan as text">📋 Copy</button><button class="pill pt" data-act="pt">${planShut?'Show':'Hide'}</button></div>
 <div class="slg">${STN.map((n,i)=>`<span><i class="st s${i}"></i> ${n}</span>`).join('')}</div>
 <div class="pb">${sec}
 <label class="ptl">⚠️ What might stop me today?</label><input class="ptx" type="text" maxlength="120" data-k="risk" value="${esc(P.risk)}" autocomplete="off">
@@ -1206,6 +1206,7 @@ document.addEventListener('click',async e=>{
  else if(a=='pfrom')pickSheet(b.dataset.sec)
  else if(a=='ppick'){pAddTodo(b.dataset.sec,b.dataset.id);render();pickSheet(b.dataset.sec)}
  else if(a=='pimp')impSheet()
+ else if(a=='pcopy'){const t=planText(data.p[day]||'');if(!t)return toast('Plan is empty');copyText(`📅 ${fmtDate(addDays(week,day))}\n\n`+t).then(ok=>toast(ok===false?'Could not copy':'Plan copied'))}
  else if(a=='pimpok'){const v=$('#pimpt').value;if(v.trim()){setP(parsePlanText(v));closeSheet();render();toast('Plan imported')}}
  else if(a=='wrc'){const t=weekReport(b.dataset.w);if(t)copyText(t).then(ok=>toast(ok===false?'Copy failed':'Week report copied'))}
  else if(a=='wrt'){wrOpen=!wrOpen;render()}
