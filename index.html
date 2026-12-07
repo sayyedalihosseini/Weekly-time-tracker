@@ -736,7 +736,8 @@ document.addEventListener('click',()=>{if(fxPend){const t=fxPend;fxPend=null;fxC
 function focusMark(v){const F=FX_LAST;if(!F||!F.ref)return;
  if(F.ref.sec&&week==monday()){const P=getP(todayIdx()),L=P.sec[F.ref.sec],it=L&&L.find(x=>x.id==F.ref.id);if(it){it.s=v;data.p[todayIdx()]=PFX+JSON.stringify(P);save()}}
  const x=F.ref.tid&&tOf(F.ref.tid);if(x&&(v==2)!==!!x.done_at)put2('todos',{...strip(x),done_at:v==2?new Date().toISOString():null})}
-function fxAdopt(){const r=PR.fx&&PR.fx.t0?PR.fx:null;
+function xpAdopt(){if(typeof PR.noxp=='boolean'&&PR.noxp!==noXP){noXP=PR.noxp;noXP?ls('noxp',1):localStorage.removeItem('wtt:noxp');document.body.classList.toggle('noxp',noXP);renderSoft()}}
+function fxAdopt(){xpAdopt();const r=PR.fx&&PR.fx.t0?PR.fx:null;
  if(r&&(!FX||FX.t0!==r.t0)){FX=r;ls('focus',FX);if(Date.now()>=FX.t0+FX.dur*6e4)focusEnd(true);else{render();toast('🎯 Focus running from your other device')}}
  else if(!r&&FX&&FX.t0<Date.now()-5e3){FX=null;localStorage.removeItem('wtt:focus');const o=$('#focus');if(o)o.classList.remove('open');render()}}
 function evCheck(){const E=ev();if(!E.on||FX||document.hidden)return;const n=new Date(),m=n.getHours()*60+n.getMinutes(),t=iso(n);
@@ -1210,7 +1211,7 @@ document.addEventListener('click',async e=>{
  else if(a=='pimpok'){const v=$('#pimpt').value;if(v.trim()){setP(parsePlanText(v));closeSheet();render();toast('Plan imported')}}
  else if(a=='wrc'){const t=weekReport(b.dataset.w);if(t)copyText(t).then(ok=>toast(ok===false?'Copy failed':'Week report copied'))}
  else if(a=='wrt'){wrOpen=!wrOpen;render()}
- else if(a=='noxp'){noXP=b.dataset.v=='1';noXP?ls('noxp',1):localStorage.removeItem('wtt:noxp');document.body.classList.toggle('noxp',noXP);render()}
+ else if(a=='noxp'){noXP=b.dataset.v=='1';noXP?ls('noxp',1):localStorage.removeItem('wtt:noxp');PR.noxp=noXP;savePR();document.body.classList.toggle('noxp',noXP);render()}
  else if(a=='afon'){PR.af={...af(),on:b.dataset.v=='1'};localStorage.removeItem('wtt:aflast');savePR();autoFill();render()}
  else if(a=='afday'){const A=af(),D=[...A.days];D[+b.dataset.d]=D[+b.dataset.d]?0:1;PR.af={...A,days:D};savePR();autoFill();render()}
  else if(a=='evon'){PR.ev={...ev(),on:b.dataset.v=='1'};savePR();render()}
