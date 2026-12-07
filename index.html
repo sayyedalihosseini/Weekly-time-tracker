@@ -331,7 +331,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const LAT=s=>String(s).toUpperCase().replace(/[^\x20-\x7E\n\r\t\u00C0-\u024F\p{Extended_Pictographic}\u200D\uFE0F\u20E3\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}]/gu,'');
 function normData(){let ch=0;for(const k in data.s){const v=data.s[k];if(v&&v[1]){const n=LAT(v[1]);if(n!==v[1]){v[1]=n;ch=1}}}
  for(const k in data.p){if(typeof isP=='function'&&isP(data.p[k]))continue;const n=LAT(data.p[k]||'');if(n!==data.p[k]){data.p[k]=n;ch=1}}
- if(ch)save();let cc=0;cats.forEach(c=>{const n=LAT(c.n);if(n!==c.n){c.n=n;cc=1}});if(cc)saveCatsSoon()}
+ if(ch)save();let cc=0;cats.forEach(c=>{const n=LAT(c.n);if(n!==c.n){c.n=n;cc=1}});if(cc)ls('cats',cats)}
 document.body.classList.toggle('noxp',!!ls('noxp'));
 (()=>{const T=new Map();addEventListener('scroll',e=>{const el=e.target===document?document.documentElement:e.target;if(!el.classList)return;el.classList.add('sc');clearTimeout(T.get(el));T.set(el,setTimeout(()=>el.classList.remove('sc'),1000))},true)})();
 const LATSEL='input[data-rm="m"],#ftx,[data-af="note"],#hbt,.nt,#act,#tq,#cn,#ptpl,.pit,.pin,.ptx,#pimpt,.addin,#hn,#hin,#tn,[data-plan],input[data-f="n"]';
@@ -772,7 +772,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!t.datase
 async function loadWeek(){data=ls('w2:'+week)||{s:{},p:{}};base[week]=clone(data);render();loadCarry();await flush();await pull();applyTpl();autoFill();prefetchPrev().then(()=>{if(tab=='week')renderSoft()})}
 async function boot(){
  if(sb&&user){
-  const{data:r}=await sb.from('settings').select('cats').maybeSingle();if(ls('cd'))saveCats();else if(r){cats=r.cats;ls('cats',cats)}else saveCats();
+  const{data:r}=await sb.from('settings').select('cats').maybeSingle();if(ls('cd')&&ls('catok')&&r)saveCats();else if(r&&Array.isArray(r.cats)&&r.cats.length){cats=r.cats;ls('cats',cats);localStorage.removeItem('wtt:cd')}else saveCats();ls('catok',1);
   loadCtr();loadPtpl();loadPR();
   if(ls('uid')!=user.id){ // first time this device meets this account: upload what is stored locally (adds only)
    const q=ls('q')||{};
