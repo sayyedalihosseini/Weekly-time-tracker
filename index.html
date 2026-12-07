@@ -309,6 +309,7 @@ body.noxp .set>input[data-f="xp"],body.noxp .set.mut>span:nth-child(3){visibilit
 .rmr{display:grid;grid-template-columns:128px minmax(0,1fr) 36px;gap:6px;align-items:center;margin-top:6px}.rmr input{margin:0!important;padding:10px!important;font-size:14px!important}.rmr .pill{padding:6px 0}
 @media(max-width:759px){.rmr input{font-size:16px!important}}
 @media(min-width:1180px){body.noxp .wgrid .dc:not(.yr){grid-column:span 3}}
+.fxs{margin:0 0 14px}
 </style>
 </head>
 <body>
@@ -715,9 +716,19 @@ function focusStart(){const txt=LAT(($('#ftx').value||'').trim()),pick=FS.C&&FS.
  const cat=+$('#fcat').value;ls('fcat',cat);FX={t0:Date.now(),dur:FS.dur,task,cat,ref:txt?null:pick.ref};ls('focus',FX);PR.fx=FX;savePR();
  if(FX.ref&&FX.ref.sec&&week==monday()){const P=getP(todayIdx()),L=P.sec[FX.ref.sec],it=L&&L.find(x=>x.id==FX.ref.id);if(it&&(it.s||0)==0){it.s=1;data.p[todayIdx()]=PFX+JSON.stringify(P);save()}}
  pushJob('focus:'+FX.t0,FX.t0+FX.dur*6e4,'⏰ Focus block done',FX.task+' · '+FX.dur+' MIN. OPEN THE APP TO LOG IT.');fxCopy(fxMsg(FX,0,false));closeSheet();FS.i=-1;render();focusOverlay()}
+// ---- focus sound: off / soft tick / brown noise (Web Audio, generated, no files) ----
+let SND={ctx:null,node:null,t:null};const sndMode=()=>ls('fsnd')||'off';
+function sndStop(){clearInterval(SND.t);SND.t=null;try{SND.node&&SND.node.disconnect()}catch(e){}SND.node=null}
+function sndStart(){sndStop();const m=sndMode();if(m=='off'||!FX)return;try{
+ const A=SND.ctx||(SND.ctx=new (window.AudioContext||window.webkitAudioContext)());A.resume();
+ if(m=='noise'){const n=A.sampleRate*4,b=A.createBuffer(1,n,A.sampleRate),d=b.getChannelData(0);let l=0;for(let i=0;i<n;i++){l=(l+.02*(Math.random()*2-1))/1.02;d[i]=l*3.5}
+  const s=A.createBufferSource(),g=A.createGain();s.buffer=b;s.loop=true;g.gain.value=.35;s.connect(g).connect(A.destination);s.start();SND.node=g}
+ else{const g=A.createGain();g.gain.value=1;g.connect(A.destination);SND.node=g;
+  const tick=()=>{const t=A.currentTime,o=A.createOscillator(),e=A.createGain();o.type='sine';o.frequency.value=1800;e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(.05,t+.002);e.gain.exponentialRampToValueAtTime(.0001,t+.03);o.connect(e).connect(g);o.start(t);o.stop(t+.04)};
+  tick();SND.t=setInterval(tick,1000)}}catch(e){}}
 function focusOverlay(){let o=$('#focus');if(!o){o=document.createElement('div');o.id='focus';document.body.appendChild(o)}
  o.innerHTML=`<div class="fxin"><p class="mut" style="margin:0">Focus · ${FX.dur} min</p><h2 class="fxt">${esc(FX.task)}</h2><div class="fxc">--:--</div><div class="bar fxb"><span></span></div>
-<div class="fxa"><button class="btn" data-act="fstop">■ Finish now</button><button class="btn g" data-act="fhide">Hide</button><button class="btn g" data-act="fcancel">Cancel</button></div></div>`;o.classList.add('open');focusTick()}
+<div class="seg fxs">${[['off','🔇 Off'],['tick','⏱️ Tick'],['noise','🌊 Noise']].map(([k,l])=>`<button data-act="fsnd" data-v="${k}" class="${sndMode()==k?'on':''}">${l}</button>`).join('')}</div><div class="fxa"><button class="btn" data-act="fstop">■ Finish now</button><button class="btn g" data-act="fhide">Hide</button><button class="btn g" data-act="fcancel">Cancel</button></div></div>`;o.classList.add('open');focusTick();sndStart()}
 function focusTick(){if(!FX)return;const left=FX.t0+FX.dur*6e4-Date.now();
  const c=$('#focus .fxc');if(c){const s=Math.max(0,Math.ceil(left/1e3));c.textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');$('#focus .fxb span').style.width=Math.min(100,(1-left/(FX.dur*6e4))*100)+'%'}
  const pill=$('.fxpill');if(pill){const s=Math.max(0,Math.ceil(left/6e4));pill.textContent='🎯 '+s+' min left'}
@@ -726,7 +737,7 @@ function focusFill(t0,t1){if(week!=monday())return 0;const d=todayIdx(),d0=new D
  for(let i=0;i<64;i++){const s0=d0.getTime()+(480+15*i)*6e4,s1=s0+9e5,ov=Math.min(t1,s1)-Math.max(t0,s0);if(ov>=7.5*6e4&&!data.s[d+'-'+i]){data.s[d+'-'+i]=[FX.cat,FX.task.slice(0,40)];n++}}
  if(n)save();return n}
 function focusEnd(timeUp){if(!FX)return;if(!timeUp)pushDrop('focus:'+FX.t0);if(PR.fx&&PR.fx.t0==FX.t0){PR.fx=null;savePR()}const fend=Math.min(Date.now(),FX.t0+FX.dur*6e4),fmsg=fxMsg(FX,fend,true);if(!timeUp)fxCopy(fmsg);else{copyText(fmsg).then(ok=>{if(ok===false)throw 0;toast('Copied: '+fmsg.slice(0,40)+'…')}).catch(()=>{fxPend=fmsg})}const n=focusFill(FX.t0,Math.min(Date.now(),FX.t0+FX.dur*6e4)),F=FX;FX=null;localStorage.removeItem('wtt:focus');
- const o=$('#focus');if(o)o.classList.remove('open');
+ sndStop();const o=$('#focus');if(o)o.classList.remove('open');
  if(timeUp){try{const A=new (window.AudioContext||window.webkitAudioContext)(),g=A.createGain();g.connect(A.destination);[0,.25,.5].forEach(t=>{const s=A.createOscillator();s.frequency.value=880;s.connect(g);g.gain.setValueAtTime(.15,A.currentTime);s.start(A.currentTime+t);s.stop(A.currentTime+t+.15)})}catch(x){}try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(x){}}
  FX_LAST=F;render();
  $('#sheet').innerHTML=`<div><h3 style="margin:0">${timeUp?'⏰ Time is up':'■ Focus finished'}</h3><p class="mut">${n?n+' slot'+(n==1?'':'s')+' logged as ':'No empty slots to log for '}<b>${esc(F.task)}</b>.</p>${F.ref?`<p style="margin:8px 0 4px">Is it done?</p><div class="two"><button class="btn" data-act="fdone" data-v="2">🟢 Done</button><button class="btn g" data-act="fdone" data-v="1">🟡 Not yet</button></div>`:''}
@@ -740,7 +751,7 @@ function focusMark(v){const F=FX_LAST;if(!F||!F.ref)return;
 function xpAdopt(){if(typeof PR.noxp=='boolean'&&PR.noxp!==noXP){noXP=PR.noxp;noXP?ls('noxp',1):localStorage.removeItem('wtt:noxp');document.body.classList.toggle('noxp',noXP);renderSoft()}}
 function fxAdopt(){xpAdopt();const r=PR.fx&&PR.fx.t0?PR.fx:null;
  if(r&&(!FX||FX.t0!==r.t0)){FX=r;ls('focus',FX);if(Date.now()>=FX.t0+FX.dur*6e4)focusEnd(true);else{render();toast('🎯 Focus running from your other device')}}
- else if(!r&&FX&&FX.t0<Date.now()-5e3){FX=null;localStorage.removeItem('wtt:focus');const o=$('#focus');if(o)o.classList.remove('open');render()}}
+ else if(!r&&FX&&FX.t0<Date.now()-5e3){FX=null;localStorage.removeItem('wtt:focus');sndStop();const o=$('#focus');if(o)o.classList.remove('open');render()}}
 function evCheck(){const E=ev();if(!E.on||FX||document.hidden)return;const n=new Date(),m=n.getHours()*60+n.getMinutes(),t=iso(n);
  if(m<hm2m(E.at)||ls('fauto')===t)return;if($('#sheet').classList.contains('open'))return;ls('fauto',t);focusSheet()}
 // ---- push notifications (server sends them via Supabase cron, so they arrive with the app closed) ----
@@ -1221,11 +1232,12 @@ document.addEventListener('click',async e=>{
  else if(a=='fdur'){FS.dur=+b.dataset.m;document.querySelectorAll('[data-act=fdur]').forEach(x=>x.classList.toggle('on',x===b))}
  else if(a=='fgo')focusStart()
  else if(a=='fstop')focusEnd(false)
- else if(a=='fhide'){$('#focus').classList.remove('open');render()}
- else if(a=='fcancel'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Discard?';return}pushDrop('focus:'+FX.t0);if(PR.fx&&PR.fx.t0==FX.t0){PR.fx=null;savePR()}FX=null;localStorage.removeItem('wtt:focus');$('#focus').classList.remove('open');render()}
+ else if(a=='fhide'){sndStop();$('#focus').classList.remove('open');render()}
+ else if(a=='fcancel'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Discard?';return}sndStop();pushDrop('focus:'+FX.t0);if(PR.fx&&PR.fx.t0==FX.t0){PR.fx=null;savePR()}FX=null;localStorage.removeItem('wtt:focus');$('#focus').classList.remove('open');render()}
  else if(a=='fdone'){focusMark(+b.dataset.v);closeSheet();render()}
  else if(a=='fcopy')fxCopy(b.dataset.t)
  else if(a=='fcont'){const F=FX_LAST;if(F){FX={t0:Date.now(),dur:F.dur,task:F.task,cat:F.cat,ref:F.ref};ls('focus',FX);PR.fx=FX;savePR();pushJob('focus:'+FX.t0,FX.t0+FX.dur*6e4,'⏰ Focus block done',FX.task+' · '+FX.dur+' MIN. OPEN THE APP TO LOG IT.');fxCopy(fxMsg(FX,0,false));closeSheet();render();focusOverlay()}}
+ else if(a=='fsnd'){ls('fsnd',b.dataset.v);document.querySelectorAll('[data-act=fsnd]').forEach(x=>x.classList.toggle('on',x===b));sndStart()}
  else if(a=='fnext'){closeSheet();focusSheet()}
  else if(a=='pon')pushOn()
  else if(a=='poff')pushOff()
