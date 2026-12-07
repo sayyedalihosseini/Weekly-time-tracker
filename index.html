@@ -975,6 +975,7 @@ function render(){normData();
  const ns=$('.slots');if(ns){setSo();if(sKey===osk&&sST!==null)ns.scrollTop=sST;else{const c=ns.querySelector('.slot.cur');ns.scrollTop=c?Math.max(0,c.offsetTop-ns.offsetTop-ns.clientHeight/3):0}sKey=osk;sST=ns.scrollTop}
  CSC.forEach((q,k)=>{const e=$(q);if(e&&csc[k])e.scrollTop=csc[k]});
  hgTick();
+ if(FX&&tab=='glass'&&phone()&&!($('#focus')&&$('#focus').classList.contains('open')))focusOverlay();
  scrollTo(0,y)}
 let sKey=null,sST=null;
 function setSo(){const e=$('.slots');if(e)document.documentElement.style.setProperty('--so',(e.getBoundingClientRect().top+scrollY)+'px')}
@@ -1242,7 +1243,7 @@ document.addEventListener('click',async e=>{
  else if(a=='fdur'){FS.dur=+b.dataset.m;document.querySelectorAll('[data-act=fdur]').forEach(x=>x.classList.toggle('on',x===b))}
  else if(a=='fgo')focusStart()
  else if(a=='fstop')focusEnd(false)
- else if(a=='fhide'){$('#focus').classList.remove('open');render()}
+ else if(a=='fhide'){$('#focus').classList.remove('open');if(phone()&&tab=='glass')tab='today';render()}
  else if(a=='fcancel'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Discard?';return}tgSend(`❌ Cancelled focus: ${FX.task} · after ${Math.max(0,Math.round((Date.now()-FX.t0)/6e4))} min`,1);sndStop();pushDrop('focus:'+FX.t0);if(PR.fx&&PR.fx.t0==FX.t0){PR.fx=null;savePR()}FX=null;localStorage.removeItem('wtt:focus');$('#focus').classList.remove('open');render()}
  else if(a=='fdone'){focusMark(+b.dataset.v);closeSheet();render()}
  else if(a=='fcopy')fxCopy(b.dataset.t)
@@ -1306,7 +1307,7 @@ document.addEventListener('keydown',e=>{
  matchMedia('(max-width:759px)').addEventListener('change',()=>render());
  {let ly=scrollY;addEventListener('scroll',()=>{const y=scrollY,d=y-ly;if(Math.abs(d)<6)return;ly=y;$('#nav').classList.toggle('mini',y>80&&d>0)},{passive:true})}
  let cm=monday();
- const wake=()=>{if(document.hidden)return;
+ const wake=()=>{if(document.hidden)return;if(FX&&phone()&&tab=='glass')focusOverlay();
   if(monday()!=cm){const old=cm;cm=monday();if(week==old){week=cm;day=todayIdx();loadWeek();return}}
   hgTick();pushReports();flush().then(pull).then(applyTpl).then(()=>{autoFill();evCheck()});loadPR();flush2().then(pull2)};
  document.addEventListener('visibilitychange',wake);addEventListener('online',wake);addEventListener('focus',wake);
