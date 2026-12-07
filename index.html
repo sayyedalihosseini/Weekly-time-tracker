@@ -723,9 +723,9 @@ function sndStart(){sndStop();const m=sndMode();if(m=='off'||!FX)return;try{
  const A=SND.ctx||(SND.ctx=new (window.AudioContext||window.webkitAudioContext)());A.resume();
  if(m=='noise'){const n=A.sampleRate*4,b=A.createBuffer(1,n,A.sampleRate),d=b.getChannelData(0);let l=0;for(let i=0;i<n;i++){l=(l+.02*(Math.random()*2-1))/1.02;d[i]=l*3.5}
   const s=A.createBufferSource(),g=A.createGain();s.buffer=b;s.loop=true;g.gain.value=.12;s.connect(g).connect(A.destination);s.start();SND.node=g}
- else{const g=A.createGain();g.gain.value=1;g.connect(A.destination);SND.node=g;
-  const tick=()=>{const t=A.currentTime,o=A.createOscillator(),e=A.createGain();o.type='sine';o.frequency.value=1800;e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(.22,t+.002);e.gain.exponentialRampToValueAtTime(.0001,t+.05);o.connect(e).connect(g);o.start(t);o.stop(t+.04)};
-  tick();SND.t=setInterval(tick,1000)}}catch(e){}}
+ else{const g=A.createGain();g.gain.value=.8;g.connect(A.destination);SND.node=g;
+  (SND.tb?Promise.resolve(SND.tb):fetch('tick.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>A.decodeAudioData(b,ok,no))).then(b=>SND.tb=b)).then(b=>{if(SND.node!==g)return;
+   const s=A.createBufferSource();s.buffer=b;s.loop=true;s.loopStart=.05;s.loopEnd=b.duration-.03;s.connect(g);s.start(0,.05)}).catch(()=>{})}}catch(e){}}
 function focusOverlay(){let o=$('#focus');if(!o){o=document.createElement('div');o.id='focus';document.body.appendChild(o)}
  o.innerHTML=`<div class="fxin"><p class="mut" style="margin:0">Focus · ${FX.dur} min</p><h2 class="fxt">${esc(FX.task)}</h2><div class="fxc">--:--</div><div class="bar fxb"><span></span></div>
 <div class="seg fxs">${[['off','🔇 Off'],['tick','⏱️ Tick'],['noise','🌊 Noise']].map(([k,l])=>`<button data-act="fsnd" data-v="${k}" class="${sndMode()==k?'on':''}">${l}</button>`).join('')}</div><div class="fxa"><button class="btn" data-act="fstop">■ Finish now</button><button class="btn g" data-act="fhide">Hide</button><button class="btn g" data-act="fcancel">Cancel</button></div></div>`;o.classList.add('open');focusTick();sndStart()}
