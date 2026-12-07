@@ -715,7 +715,7 @@ function fxCopy(t){copyText(t).then(ok=>toast(ok===false?'Could not copy':'Copie
 function focusStart(){const txt=LAT(($('#ftx').value||'').trim()),pick=FS.C&&FS.C[FS.i];const task=txt||(pick&&pick.t);if(!task)return toast('Pick or type a task');
  const cat=+$('#fcat').value;ls('fcat',cat);FX={t0:Date.now(),dur:FS.dur,task,cat,ref:txt?null:pick.ref};ls('focus',FX);PR.fx=FX;savePR();
  if(FX.ref&&FX.ref.sec&&week==monday()){const P=getP(todayIdx()),L=P.sec[FX.ref.sec],it=L&&L.find(x=>x.id==FX.ref.id);if(it&&(it.s||0)==0){it.s=1;data.p[todayIdx()]=PFX+JSON.stringify(P);save()}}
- pushJob('focus:'+FX.t0,FX.t0+FX.dur*6e4,'⏰ Focus block done',FX.task+' · '+FX.dur+' MIN. OPEN THE APP TO LOG IT.');fxCopy(fxMsg(FX,0,false));closeSheet();FS.i=-1;render();focusOverlay()}
+ pushJob('focus:'+FX.t0,FX.t0+FX.dur*6e4,'⏰ Focus block done',FX.task+' · '+FX.dur+' MIN. OPEN THE APP TO LOG IT.',tg().on?fxMsg(FX,FX.t0+FX.dur*6e4,true):null);fxCopy(fxMsg(FX,0,false));tgSend(fxMsg(FX,0,false),1);closeSheet();FS.i=-1;render();focusOverlay()}
 // ---- focus sound: off / soft tick / brown noise (Web Audio, generated, no files) ----
 let SND={ctx:null,node:null,t:null};const sndMode=()=>ls('fsnd')||'off';
 function sndStop(){clearInterval(SND.t);SND.t=null;try{SND.node&&SND.node.disconnect()}catch(e){}SND.node=null}
@@ -736,7 +736,7 @@ function focusTick(){if(!FX)return;const left=FX.t0+FX.dur*6e4-Date.now();
 function focusFill(t0,t1){if(week!=monday())return 0;const d=todayIdx(),d0=new Date();d0.setHours(0,0,0,0);let n=0;
  for(let i=0;i<64;i++){const s0=d0.getTime()+(480+15*i)*6e4,s1=s0+9e5,ov=Math.min(t1,s1)-Math.max(t0,s0);if(ov>=7.5*6e4&&!data.s[d+'-'+i]){data.s[d+'-'+i]=[FX.cat,FX.task.slice(0,40)];n++}}
  if(n)save();return n}
-function focusEnd(timeUp){if(!FX)return;if(!timeUp)pushDrop('focus:'+FX.t0);if(PR.fx&&PR.fx.t0==FX.t0){PR.fx=null;savePR()}const fend=Math.min(Date.now(),FX.t0+FX.dur*6e4),fmsg=fxMsg(FX,fend,true);if(!timeUp)fxCopy(fmsg);else{copyText(fmsg).then(ok=>{if(ok===false)throw 0;toast('Copied: '+fmsg.slice(0,40)+'…')}).catch(()=>{fxPend=fmsg})}const n=focusFill(FX.t0,Math.min(Date.now(),FX.t0+FX.dur*6e4)),F=FX;FX=null;localStorage.removeItem('wtt:focus');
+function focusEnd(timeUp){if(!FX)return;if(!timeUp)pushDrop('focus:'+FX.t0);if(PR.fx&&PR.fx.t0==FX.t0){PR.fx=null;savePR()}const fend=Math.min(Date.now(),FX.t0+FX.dur*6e4),fmsg=fxMsg(FX,fend,true);if(!timeUp){fxCopy(fmsg);tgSend(fmsg,1)}else{copyText(fmsg).then(ok=>{if(ok===false)throw 0;toast('Copied: '+fmsg.slice(0,40)+'…')}).catch(()=>{fxPend=fmsg})}const n=focusFill(FX.t0,Math.min(Date.now(),FX.t0+FX.dur*6e4)),F=FX;FX=null;localStorage.removeItem('wtt:focus');
  sndStop();const o=$('#focus');if(o)o.classList.remove('open');
  if(timeUp){try{const A=new (window.AudioContext||window.webkitAudioContext)(),g=A.createGain();g.connect(A.destination);[0,.25,.5].forEach(t=>{const s=A.createOscillator();s.frequency.value=880;s.connect(g);g.gain.setValueAtTime(.15,A.currentTime);s.start(A.currentTime+t);s.stop(A.currentTime+t+.15)})}catch(x){}try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(x){}}
  FX_LAST=F;render();
@@ -770,8 +770,18 @@ async function pushOn(){if(!(sb&&user))return toast('Sign in first, so the serve
   if(!Array.isArray(PR.rem))PR.rem=REMD;PR.tz=Intl.DateTimeFormat().resolvedOptions().timeZone;PR.notif=true;savePR();pushSt='on';render();toast('Notifications on')}
  catch(e){toast('Could not turn on: '+((e&&e.message)||e))}}
 async function pushOff(){try{const r=await navigator.serviceWorker.ready,s=await r.pushManager.getSubscription();if(s){if(sb&&user)await sb.from('push_subs').delete().eq('user_id',user.id).eq('endpoint',s.endpoint);await s.unsubscribe()}}catch(e){}pushSt='off';render()}
-function pushJob(key,at,title,body){if(!(sb&&user))return;sb.from('push_jobs').upsert({user_id:user.id,key,send_at:new Date(at).toISOString(),title,body,sent:false}).then(()=>{})}
+function pushJob(key,at,title,body,tgt){if(!(sb&&user))return;sb.from('push_jobs').upsert({user_id:user.id,key,send_at:new Date(at).toISOString(),title,body,sent:false,tg:tgt||null}).then(()=>{})}
 function pushDrop(key){if(sb&&user)sb.from('push_jobs').delete().eq('user_id',user.id).eq('key',key).eq('sent',false).then(()=>{})}
+// ---- Telegram: post focus start / finish / cancel to a group (server keeps the bot token) ----
+const tg=()=>({on:false,chat:null,title:'',...(PR.tg||{})});
+async function tgSend(text,silent){const T=tg();if(!T.on||!T.chat||!(sb&&user))return;try{const{data:r,error}=await sb.functions.invoke('tg',{body:{text}});if(error||(r&&r.error))throw new Error((r&&r.error)||error.message);if(!silent)toast('Sent to Telegram')}catch(e){toast('Telegram: '+e.message)}}
+async function tgDetect(){if(!(sb&&user))return toast('Sign in first');try{const{data:r,error}=await sb.functions.invoke('tg',{body:{detect:true}});if(error||r.error)throw new Error((r&&r.error)||error.message);TGC=r.chats||[];if(!TGC.length)toast('No group found. Add the bot to the group and send any message there, then try again.');render()}catch(e){toast('Telegram: '+e.message)}}
+let TGC=[];
+const vTgSet=()=>{const T=tg();return `<div class="card"><h3>✈️ Telegram</h3><p class="mut" style="margin:0 0 10px">Posts a short line to a Telegram group when a focus block starts, finishes or is cancelled.</p>
+<div class="seg"><button data-act="tgon" data-v="1" class="${T.on?'on':''}">On</button><button data-act="tgon" data-v="0" class="${T.on?'':'on'}">Off</button></div>
+<p style="margin:12px 0 6px;font-weight:600">${T.chat?'Group: '+esc(T.title||String(T.chat)):'No group chosen yet'}</p>
+<button class="btn g" data-act="tgfind">🔎 Find my group</button>${TGC.map(c=>`<button class="hrw" data-act="tgpick" data-id="${c.id}" data-t="${esc(c.title)}"><span>${esc(c.title)}</span><span>Choose</span></button>`).join('')}
+${T.chat?'<button class="btn g" data-act="tgtest" style="margin-top:10px">Send a test</button>':''}</div>`};
 const vPushSet=()=>{const R=rems(),st={on:'On on this device ✓',off:'Off on this device',denied:'Blocked. Allow it in iPhone Settings → Notifications.',home:'On iPhone: add the app to the Home Screen and open it from there first.',no:'This browser does not support push.','?':'Checking…'}[pushSt];
  return `<div class="card"><h3>🔔 Notifications</h3><p class="mut" style="margin:0 0 10px">Sent by the server, so they arrive even when the app is closed. Each device needs its own "Turn on".</p>
 <p style="margin:0 0 10px;font-weight:600">${st}</p>
@@ -933,7 +943,7 @@ function vWeek(){const W=weekStats(),tot=Math.max(0,carry+W.t.xp),lvl=Math.floor
  return h+'</div>'}
 
 let noXP=!!ls('noxp');
-function vSetup(){if(pushSt=='?')pushState().then(()=>{if(tab=='setup')render()});let h=head('Setup','Appearance, hourglass, categories, account')+vTheme()+vHgSet()+vAutoSet()+vPushSet()+`<div class="card"><h3>⚡ XP and levels</h3><p class="mut" style="margin:0 0 10px">Hide all XP, level and score items in the app.</p><div class="seg"><button data-act="noxp" data-v="0" class="${noXP?'':'on'}">Show</button><button data-act="noxp" data-v="1" class="${noXP?'on':''}">Hide</button></div></div>`;
+function vSetup(){if(pushSt=='?')pushState().then(()=>{if(tab=='setup')render()});let h=head('Setup','Appearance, hourglass, categories, account')+vTheme()+vHgSet()+vAutoSet()+vPushSet()+vTgSet()+`<div class="card"><h3>⚡ XP and levels</h3><p class="mut" style="margin:0 0 10px">Hide all XP, level and score items in the app.</p><div class="seg"><button data-act="noxp" data-v="0" class="${noXP?'':'on'}">Show</button><button data-act="noxp" data-v="1" class="${noXP?'on':''}">Hide</button></div></div>`;
  const wi=cats.findIndex((c,i)=>isW(i));
  h+=`<div class="card"><h3>🏷️ Categories</h3><p class="mut" style="margin:0 0 6px">Renaming changes the name on all past entries too. Removing hides a category from the picker, but its old entries stay.</p><div class="set mut" style="margin:0"><span></span><span>Name</span><span>XP</span><span>Focus</span><span></span></div>${cats.map((c,i)=>c.x?'':`<div class="set"><input type="color" class="cp" value="${col(i)}" data-ci="${i}" data-f="c" aria-label="Color for ${esc(c.n)}"><input type="text" value="${esc(c.n)}" data-ci="${i}" data-f="n"><input type="number" value="${c.xp}" data-ci="${i}" data-f="xp"><input type="checkbox" ${c.f?'checked':''} data-ci="${i}" data-f="f"><button class="pill cdl" data-act="cdl" data-i="${i}" aria-label="Remove ${esc(c.n)}">✕</button></div>`).join('')}
 <button class="btn g" data-act="cadd" style="margin-top:10px">+ Add category</button>
@@ -1233,11 +1243,15 @@ document.addEventListener('click',async e=>{
  else if(a=='fgo')focusStart()
  else if(a=='fstop')focusEnd(false)
  else if(a=='fhide'){sndStop();$('#focus').classList.remove('open');render()}
- else if(a=='fcancel'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Discard?';return}sndStop();pushDrop('focus:'+FX.t0);if(PR.fx&&PR.fx.t0==FX.t0){PR.fx=null;savePR()}FX=null;localStorage.removeItem('wtt:focus');$('#focus').classList.remove('open');render()}
+ else if(a=='fcancel'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Discard?';return}tgSend(`❌ Cancelled focus: ${FX.task} · after ${Math.max(0,Math.round((Date.now()-FX.t0)/6e4))} min`,1);sndStop();pushDrop('focus:'+FX.t0);if(PR.fx&&PR.fx.t0==FX.t0){PR.fx=null;savePR()}FX=null;localStorage.removeItem('wtt:focus');$('#focus').classList.remove('open');render()}
  else if(a=='fdone'){focusMark(+b.dataset.v);closeSheet();render()}
  else if(a=='fcopy')fxCopy(b.dataset.t)
- else if(a=='fcont'){const F=FX_LAST;if(F){FX={t0:Date.now(),dur:F.dur,task:F.task,cat:F.cat,ref:F.ref};ls('focus',FX);PR.fx=FX;savePR();pushJob('focus:'+FX.t0,FX.t0+FX.dur*6e4,'⏰ Focus block done',FX.task+' · '+FX.dur+' MIN. OPEN THE APP TO LOG IT.');fxCopy(fxMsg(FX,0,false));closeSheet();render();focusOverlay()}}
+ else if(a=='fcont'){const F=FX_LAST;if(F){FX={t0:Date.now(),dur:F.dur,task:F.task,cat:F.cat,ref:F.ref};ls('focus',FX);PR.fx=FX;savePR();pushJob('focus:'+FX.t0,FX.t0+FX.dur*6e4,'⏰ Focus block done',FX.task+' · '+FX.dur+' MIN. OPEN THE APP TO LOG IT.',tg().on?fxMsg(FX,FX.t0+FX.dur*6e4,true):null);fxCopy(fxMsg(FX,0,false));tgSend(fxMsg(FX,0,false),1);closeSheet();render();focusOverlay()}}
  else if(a=='fsnd'){ls('fsnd',b.dataset.v);document.querySelectorAll('[data-act=fsnd]').forEach(x=>x.classList.toggle('on',x===b));sndStart()}
+ else if(a=='tgon'){PR.tg={...tg(),on:b.dataset.v=='1'};savePR();render()}
+ else if(a=='tgfind')tgDetect()
+ else if(a=='tgpick'){PR.tg={...tg(),chat:+b.dataset.id,title:b.dataset.t,on:true};TGC=[];savePR();render();toast('Group saved')}
+ else if(a=='tgtest')tgSend('👋 Time Log is connected.')
  else if(a=='fnext'){closeSheet();focusSheet()}
  else if(a=='pon')pushOn()
  else if(a=='poff')pushOff()
