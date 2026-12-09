@@ -743,11 +743,16 @@ function focusFill(t0,t1){if(week!=monday())return 0;const d=todayIdx(),d0=new D
  if(n)save();return n}
 function focusEnd(timeUp){if(!FX)return;if(!timeUp)pushDrop('focus:'+FX.t0);if(PR.fx&&PR.fx.t0==FX.t0){PR.fx=null;savePR()}const fend=Math.min(Date.now(),fEnd(FX)),fmsg=fxMsg(FX,fend,true);if(!timeUp){fxCopy(fmsg);tgSend(tgMsg('f',FX,fend),1)}else{copyText(fmsg).then(ok=>{if(ok===false)throw 0;toast('Copied: '+fmsg.slice(0,40)+'…')}).catch(()=>{fxPend=fmsg})}const n=focusFill(FX.t0,fend),F=FX;FX=null;localStorage.removeItem('wtt:focus');
  sndStop();const o=$('#focus');if(o)o.classList.remove('open');
- if(timeUp){try{const A=new (window.AudioContext||window.webkitAudioContext)(),g=A.createGain();g.connect(A.destination);[0,.25,.5].forEach(t=>{const s=A.createOscillator();s.frequency.value=880;s.connect(g);g.gain.setValueAtTime(.15,A.currentTime);s.start(A.currentTime+t);s.stop(A.currentTime+t+.15)})}catch(x){}try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(x){}}
+ if(timeUp)alarmOn();
  FX_LAST=F;render();
  $('#sheet').innerHTML=`<div><h3 style="margin:0">${timeUp?'⏰ Time is up':'■ Focus finished'}</h3><p class="mut">${n?n+' slot'+(n==1?'':'s')+' logged as ':'No empty slots to log for '}<b>${esc(F.task)}</b>.</p>${F.ref?`<p style="margin:8px 0 4px">Is it done?</p><div class="two"><button class="btn" data-act="fdone" data-v="2">🟢 Done</button><button class="btn g" data-act="fdone" data-v="1">🟡 Not yet</button></div>`:''}
 <div class="two" style="margin-top:10px"><button class="btn" data-act="fcont">🔁 Continue same task</button><button class="btn g" data-act="fnext">🎯 Start next block</button></div><button class="btn g" data-act="close" style="margin-top:10px">Close</button></div>`;$('#sheet').classList.add('open')}
-let FX_LAST=null,fxPend=null;
+let FX_LAST=null,fxPend=null,ALM=null;
+// end-of-block alarm: rings now and every 5 s until you touch the app
+function ring(){try{const A=SND.ctx||(SND.ctx=new (window.AudioContext||window.webkitAudioContext)());A.resume();const g=A.createGain();g.connect(A.destination);[0,.25,.5].forEach(t=>{const o=A.createOscillator();o.frequency.value=880;o.connect(g);g.gain.setValueAtTime(.15,A.currentTime);o.start(A.currentTime+t);o.stop(A.currentTime+t+.15)})}catch(x){}try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(x){}}
+function alarmOn(){alarmOff();ring();ALM=setInterval(ring,5000)}
+function alarmOff(){if(ALM){clearInterval(ALM);ALM=null}}
+['pointerdown','keydown','touchstart'].forEach(ev=>document.addEventListener(ev,alarmOff,true));
 // the browser only allows copying after a tap, so a time-up summary is copied on your next tap anywhere
 document.addEventListener('click',()=>{if(fxPend){const t=fxPend;fxPend=null;fxCopy(t)}},true);
 function focusMark(v){const F=FX_LAST;if(!F||!F.ref)return;
