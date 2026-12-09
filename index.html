@@ -710,12 +710,21 @@ function focusSheet(){if(FX)return focusOverlay();const C=focusCands(),fc=ls('fc
 <select id="fcat" style="margin-top:8px">${cats.map((c,i)=>c.x?'':`<option value="${i}" ${i==fc?'selected':''}>${esc(c.n)}</option>`).join('')}</select>
 <button class="btn" data-act="fgo">▶ Start</button></div>`;$('#sheet').classList.add('open')}
 const hmT=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
-const fEnd=F=>F.dur?F.t0+F.dur*6e4:Infinity,fMin=(F,end)=>Math.max(1,Math.round((end-F.t0)/6e4));
+const segSum=F=>(F.segs||[]).reduce((a,x)=>a+x[1]-x[0],0),runS=F=>F.s||F.t0;
+const fAct=(F,now)=>segSum(F)+(F.pz?0:Math.max(0,now-runS(F)));
+const fEnd=F=>F.dur&&!F.pz?runS(F)+F.dur*6e4-segSum(F):Infinity,fMin=(F,end)=>Math.max(1,Math.round(fAct(F,end)/6e4));
 const fxMsg=(F,end,done)=>done?`✅ Finished focus: ${F.task} · ${fMin(F,end)} min (${hmT(F.t0)}–${hmT(end)})`:F.dur?`🎯 Starting focus: ${F.task} · ${F.dur} min (${hmT(F.t0)}–${hmT(fEnd(F))})`:`🎯 Starting focus: ${F.task} · open timer (from ${hmT(F.t0)})`;
-const tgMsg=(k,F,end)=>k=='s'?`🎯 Started: ${F.task} · ${F.dur?F.dur+' min':'open timer'}`:k=='f'?`✅ Finished: ${F.task} · ${fMin(F,end)} min`:`❌ Cancelled: ${F.task} · ${Math.max(0,Math.round((Date.now()-F.t0)/6e4))} min`;
-function fxBegin(){ls('focus',FX);PR.fx=FX;savePR();
- if(FX.dur)pushJob('focus:'+FX.t0,fEnd(FX),'⏰ Focus block done',FX.task+' · '+FX.dur+' MIN. OPEN THE APP TO LOG IT.',tg().on?tgMsg('f',FX,fEnd(FX)):null);
- fxCopy(fxMsg(FX,0,false));tgSend(tgMsg('s',FX),1)}
+const tgMsg=(k,F,end)=>k=='s'?`🎯 Started: ${F.task} · ${F.dur?F.dur+' min':'open timer'}`:k=='r'?`▶️ Resumed: ${F.task} · ${fMin(F,Date.now())} min done`:k=='p'?`⏸ Paused: ${F.task} · ${fMin(F,Date.now())} min done`:k=='f'?`✅ Finished: ${F.task} · ${fMin(F,end)} min`:`❌ Cancelled: ${F.task} · ${Math.round(fAct(F,Date.now())/6e4)} min`;
+// one Telegram message per timer: each new state deletes the previous message
+async function tgState(k,F,end){const T=tg();if(!T.on||!T.chat||!(sb&&user))return;const del=F.tgid||null,id0=F.t0;
+ try{const{data:r}=await sb.functions.invoke('tg',{body:{text:tgMsg(k,F,end),del}});if(!r||!r.id)return;
+  if(FX&&FX.t0==id0&&(k=='s'||k=='p'||k=='r')){FX.tgid=r.id;ls('focus',FX);PR.fx=FX;savePR();if(!FX.pz&&FX.dur&&sb&&user)sb.from('push_jobs').update({tg_del:r.id}).eq('user_id',user.id).eq('key','focus:'+FX.t0).then(()=>{})}}catch(e){}}
+function fxJob(){if(FX.dur&&!FX.pz)pushJob('focus:'+FX.t0,fEnd(FX),'⏰ Focus block done',FX.task+' · '+FX.dur+' MIN. OPEN THE APP TO LOG IT.',tg().on?tgMsg('f',FX,fEnd(FX)):null,FX.tgid)}
+function focusPause(){if(!FX)return;const now=Date.now();
+ if(!FX.pz){FX.segs=[...(FX.segs||[]),[runS(FX),now]];FX.pz=1;pushDrop('focus:'+FX.t0);sndStop();tgState('p',FX)}
+ else{FX.pz=0;FX.s=now;fxJob();sndStart();tgState('r',FX)}
+ ls('focus',FX);PR.fx=FX;savePR();focusOverlay();render()}
+function fxBegin(){ls('focus',FX);PR.fx=FX;savePR();fxJob();fxCopy(fxMsg(FX,0,false));tgState('s',FX)}
 function fxCopy(t){copyText(t).then(ok=>toast(ok===false?'Could not copy':'Copied: '+t.slice(0,40)+'…'))}
 function focusStart(){const txt=LAT(($('#ftx').value||'').trim()),pick=FS.C&&FS.C[FS.i];const cat=+$('#fcat').value,task=txt||(pick&&pick.t)||(cats[cat]?cats[cat].n:'FOCUS');
 ls('fcat',cat);FX={t0:Date.now(),dur:FS.dur,task,cat,ref:txt||!pick?null:pick.ref};
@@ -732,16 +741,17 @@ function sndStart(){sndStop();const m=sndMode();if(m=='off'||!FX)return;try{
   (SND.tb?Promise.resolve(SND.tb):fetch('tick.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>A.decodeAudioData(b,ok,no))).then(b=>SND.tb=b)).then(b=>{if(SND.node!==g)return;
    const s=A.createBufferSource();s.buffer=b;s.loop=true;s.loopStart=.05;s.loopEnd=b.duration-.03;s.connect(g);s.start(0,.05)}).catch(()=>{})}}catch(e){}}
 function focusOverlay(){let o=$('#focus');if(!o){o=document.createElement('div');o.id='focus';document.body.appendChild(o)}
- o.innerHTML=`<div class="fxin"><p class="mut" style="margin:0">Focus · ${FX.dur?FX.dur+' min':'open timer'}</p><h2 class="fxt">${esc(FX.task)}</h2><div class="fxc">--:--</div><div class="bar fxb"><span></span></div>
-<div class="seg fxs">${[['off','🔇 Off'],['tick','⏱️ Tick'],['noise','🌊 Noise']].map(([k,l])=>`<button data-act="fsnd" data-v="${k}" class="${sndMode()==k?'on':''}">${l}</button>`).join('')}</div><div class="fxa"><button class="btn" data-act="fstop">■ Finish now</button><button class="btn g" data-act="fhide">Hide</button><button class="btn g" data-act="fcancel">Cancel</button></div></div>`;o.classList.add('open');focusTick();if(!SND.node)sndStart()}
-function focusTick(){if(!FX)return;const left=fEnd(FX)-Date.now(),up=!FX.dur;
- const c=$('#focus .fxc');if(c){const s=up?Math.floor((Date.now()-FX.t0)/1e3):Math.max(0,Math.ceil(left/1e3));if(s>=3600&&up){c.textContent=Math.floor(s/3600)+':'+String(Math.floor(s/60)%60).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}else c.textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');$('#focus .fxb span').style.width=up?(((Date.now()-FX.t0)/9e5)%1*100)+'%':Math.min(100,(1-left/(FX.dur*6e4))*100)+'%'}
- const pill=$('.fxpill');if(pill){pill.textContent=up?'🎯 '+Math.floor((Date.now()-FX.t0)/6e4)+' min so far':'🎯 '+Math.max(0,Math.ceil(left/6e4))+' min left'}
- if(left<=0)focusEnd(true)}
+ o.innerHTML=`<div class="fxin"><p class="mut" style="margin:0">${FX.pz?'⏸ Paused · ':'Focus · '}${FX.dur?FX.dur+' min':'open timer'}</p><h2 class="fxt">${esc(FX.task)}</h2><div class="fxc">--:--</div><div class="bar fxb"><span></span></div>
+<div class="seg fxs">${[['off','🔇 Off'],['tick','⏱️ Tick'],['noise','🌊 Noise']].map(([k,l])=>`<button data-act="fsnd" data-v="${k}" class="${sndMode()==k?'on':''}">${l}</button>`).join('')}</div><div class="fxa"><button class="btn" data-act="fpause">${FX.pz?'▶ Resume':'⏸ Pause'}</button><button class="btn g" data-act="fstop">■ Finish now</button><button class="btn g" data-act="fhide">Hide</button><button class="btn g" data-act="fcancel">Cancel</button></div></div>`;o.classList.add('open');focusTick();if(!SND.node&&!FX.pz)sndStart()}
+function focusTick(){if(!FX)return;const act=fAct(FX,Date.now()),left=FX.dur?FX.dur*6e4-act:Infinity,up=!FX.dur;
+ const c=$('#focus .fxc');if(c){const s=up?Math.floor(act/1e3):Math.max(0,Math.ceil(left/1e3));if(s>=3600&&up){c.textContent=Math.floor(s/3600)+':'+String(Math.floor(s/60)%60).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}else c.textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');$('#focus .fxb span').style.width=up?((act/9e5)%1*100)+'%':Math.min(100,(1-left/(FX.dur*6e4))*100)+'%'}
+ const pill=$('.fxpill');if(pill){pill.textContent=(FX.pz?'⏸ ':'🎯 ')+(up?Math.floor(act/6e4)+' min so far':Math.max(0,Math.ceil(left/6e4))+' min left')}
+ if(!FX.pz&&left<=0)focusEnd(true)}
+function focusFillAll(F,end){const R=[...(F.segs||[])];if(!F.pz)R.push([runS(F),end]);return R.reduce((n,[a,b])=>n+focusFill(a,b),0)}
 function focusFill(t0,t1){if(week!=monday())return 0;const d=todayIdx(),d0=new Date();d0.setHours(0,0,0,0);let n=0;
  for(let i=0;i<64;i++){const s0=d0.getTime()+(480+15*i)*6e4,s1=s0+9e5,ov=Math.min(t1,s1)-Math.max(t0,s0);if(ov>0&&!data.s[d+'-'+i]){data.s[d+'-'+i]=[FX.cat,FX.task.slice(0,40)];n++}}
  if(n)save();return n}
-function focusEnd(timeUp){if(!FX)return;if(!timeUp)pushDrop('focus:'+FX.t0);if(PR.fx&&PR.fx.t0==FX.t0){PR.fx=null;savePR()}const fend=Math.min(Date.now(),fEnd(FX)),fmsg=fxMsg(FX,fend,true);if(!timeUp){fxCopy(fmsg);tgSend(tgMsg('f',FX,fend),1)}else{copyText(fmsg).then(ok=>{if(ok===false)throw 0;toast('Copied: '+fmsg.slice(0,40)+'…')}).catch(()=>{fxPend=fmsg})}const n=focusFill(FX.t0,fend),F=FX;FX=null;localStorage.removeItem('wtt:focus');
+function focusEnd(timeUp){if(!FX)return;if(!timeUp)pushDrop('focus:'+FX.t0);if(PR.fx&&PR.fx.t0==FX.t0){PR.fx=null;savePR()}const fend=FX.pz?Date.now():Math.min(Date.now(),fEnd(FX)),fmsg=fxMsg(FX,fend,true);if(!timeUp){fxCopy(fmsg);tgState('f',FX,fend)}else{copyText(fmsg).then(ok=>{if(ok===false)throw 0;toast('Copied: '+fmsg.slice(0,40)+'…')}).catch(()=>{fxPend=fmsg})}const n=focusFillAll(FX,fend),F=FX;FX=null;localStorage.removeItem('wtt:focus');
  sndStop();const o=$('#focus');if(o)o.classList.remove('open');
  if(timeUp)alarmOn();
  FX_LAST=F;render();
@@ -760,6 +770,7 @@ function focusMark(v){const F=FX_LAST;if(!F||!F.ref)return;
  const x=F.ref.tid&&tOf(F.ref.tid);if(x&&(v==2)!==!!x.done_at)put2('todos',{...strip(x),done_at:v==2?new Date().toISOString():null})}
 function xpAdopt(){if(typeof PR.noxp=='boolean'&&PR.noxp!==noXP){noXP=PR.noxp;noXP?ls('noxp',1):localStorage.removeItem('wtt:noxp');document.body.classList.toggle('noxp',noXP);renderSoft()}}
 function fxAdopt(){xpAdopt();const r=PR.fx&&PR.fx.t0?PR.fx:null;
+ if(r&&FX&&FX.t0===r.t0&&JSON.stringify(r)!==JSON.stringify(FX)){const wasP=FX.pz;FX=r;ls('focus',FX);if(FX.pz&&!wasP)sndStop();const o=$('#focus');if(o&&o.classList.contains('open'))focusOverlay();render();return}
  if(r&&(!FX||FX.t0!==r.t0)){FX=r;ls('focus',FX);if(Date.now()>=fEnd(FX))focusEnd(true);else{render();toast('🎯 Focus running from your other device')}}
  else if(!r&&FX&&FX.t0<Date.now()-5e3){FX=null;localStorage.removeItem('wtt:focus');sndStop();const o=$('#focus');if(o)o.classList.remove('open');render()}}
 function evCheck(){const E=ev();if(!E.on||FX||document.hidden)return;const n=new Date(),m=n.getHours()*60+n.getMinutes(),t=iso(n);
@@ -780,7 +791,7 @@ async function pushOn(){if(!(sb&&user))return toast('Sign in first, so the serve
   if(!Array.isArray(PR.rem))PR.rem=REMD;PR.tz=Intl.DateTimeFormat().resolvedOptions().timeZone;PR.notif=true;savePR();pushSt='on';render();toast('Notifications on')}
  catch(e){toast('Could not turn on: '+((e&&e.message)||e))}}
 async function pushOff(){try{const r=await navigator.serviceWorker.ready,s=await r.pushManager.getSubscription();if(s){if(sb&&user)await sb.from('push_subs').delete().eq('user_id',user.id).eq('endpoint',s.endpoint);await s.unsubscribe()}}catch(e){}pushSt='off';render()}
-function pushJob(key,at,title,body,tgt){if(!(sb&&user))return;sb.from('push_jobs').upsert({user_id:user.id,key,send_at:new Date(at).toISOString(),title,body,sent:false,tg:tgt||null}).then(()=>{})}
+function pushJob(key,at,title,body,tgt,tgd){if(!(sb&&user))return;sb.from('push_jobs').upsert({user_id:user.id,key,send_at:new Date(at).toISOString(),title,body,sent:false,tg:tgt||null,tg_del:tgd||null}).then(()=>{})}
 function pushDrop(key){if(sb&&user)sb.from('push_jobs').delete().eq('user_id',user.id).eq('key',key).eq('sent',false).then(()=>{})}
 // ---- Telegram: post focus start / finish / cancel to a group (server keeps the bot token) ----
 const tg=()=>({on:false,chat:null,title:'',...(PR.tg||{})});
@@ -1252,9 +1263,10 @@ document.addEventListener('click',async e=>{
  else if(a=='fpick'){FS.i=+b.dataset.i;document.querySelectorAll('.fci').forEach((x,k)=>x.classList.toggle('on',k==FS.i));$('#ftx').value=''}
  else if(a=='fdur'){FS.dur=+b.dataset.m;document.querySelectorAll('[data-act=fdur]').forEach(x=>x.classList.toggle('on',x===b))}
  else if(a=='fgo')focusStart()
+ else if(a=='fpause')focusPause()
  else if(a=='fstop')focusEnd(false)
  else if(a=='fhide'){$('#focus').classList.remove('open');if(phone()&&tab=='glass')tab='today';render()}
- else if(a=='fcancel'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Discard?';return}tgSend(tgMsg('c',FX),1);sndStop();pushDrop('focus:'+FX.t0);if(PR.fx&&PR.fx.t0==FX.t0){PR.fx=null;savePR()}FX=null;localStorage.removeItem('wtt:focus');$('#focus').classList.remove('open');render()}
+ else if(a=='fcancel'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Discard?';return}tgState('c',FX);sndStop();pushDrop('focus:'+FX.t0);if(PR.fx&&PR.fx.t0==FX.t0){PR.fx=null;savePR()}FX=null;localStorage.removeItem('wtt:focus');$('#focus').classList.remove('open');render()}
  else if(a=='fdone'){focusMark(+b.dataset.v);closeSheet();render()}
  else if(a=='fcopy')fxCopy(b.dataset.t)
  else if(a=='fcont'){const F=FX_LAST;if(F){FX={t0:Date.now(),dur:F.dur,task:F.task,cat:F.cat,ref:F.ref};fxBegin();closeSheet();render();focusOverlay()}}
