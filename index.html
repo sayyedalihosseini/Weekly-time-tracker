@@ -798,11 +798,15 @@ const tg=()=>({on:false,chat:null,title:'',...(PR.tg||{})});
 async function tgSend(text,silent){const T=tg();if(!T.on||!T.chat||!(sb&&user))return;try{const{data:r,error}=await sb.functions.invoke('tg',{body:{text}});if(error||(r&&r.error))throw new Error((r&&r.error)||error.message);if(!silent)toast('Sent to Telegram')}catch(e){toast('Telegram: '+e.message)}}
 async function tgDetect(){if(!(sb&&user))return toast('Sign in first');try{const{data:r,error}=await sb.functions.invoke('tg',{body:{detect:true}});if(error||r.error)throw new Error((r&&r.error)||error.message);TGC=r.chats||[];if(!TGC.length)toast('No group found. Add the bot to the group and send any message there, then try again.');render()}catch(e){toast('Telegram: '+e.message)}}
 let TGC=[];
-const vTgSet=()=>{const T=tg();return `<div class="card"><h3>✈️ Telegram</h3><p class="mut" style="margin:0 0 10px">Posts a short line to a Telegram group when a focus block starts, finishes or is cancelled.</p>
+const vTgSet=()=>{const T=tg(),A=PR.ai||{};return `<div class="card"><h3>✈️ Telegram</h3><p class="mut" style="margin:0 0 10px">Posts a short line to a Telegram group when a focus block starts, finishes or is cancelled.</p>
 <div class="seg"><button data-act="tgon" data-v="1" class="${T.on?'on':''}">On</button><button data-act="tgon" data-v="0" class="${T.on?'':'on'}">Off</button></div>
 <p style="margin:12px 0 6px;font-weight:600">${T.chat?'Group: '+esc(T.title||String(T.chat)):'No group chosen yet'}</p>
 <button class="btn g" data-act="tgfind">🔎 Find my group</button>${TGC.map(c=>`<button class="hrw" data-act="tgpick" data-id="${c.id}" data-t="${esc(c.title)}"><span>${esc(c.title)}</span><span>Choose</span></button>`).join('')}
-${T.chat?'<button class="btn g" data-act="tgtest" style="margin-top:10px">Send a test</button>':''}</div>`};
+${T.chat?'<button class="btn g" data-act="tgtest" style="margin-top:10px">Send a test</button>':''}
+<label class="ptl">🤖 AI summaries (sent at midnight)</label>
+<div class="row" style="padding:8px 0;gap:8px"><span class="grow">Daily summary</span><div class="seg" style="margin:0"><button data-act="aiset" data-k="day" data-v="1" class="${A.day?'on':''}">On</button><button data-act="aiset" data-k="day" data-v="0" class="${A.day?'':'on'}">Off</button></div></div>
+<div class="row" style="padding:8px 0;gap:8px"><span class="grow">Weekly summary <small class="mut">(Monday 00:00)</small></span><div class="seg" style="margin:0"><button data-act="aiset" data-k="week" data-v="1" class="${A.week?'on':''}">On</button><button data-act="aiset" data-k="week" data-v="0" class="${A.week?'':'on'}">Off</button></div></div>
+${T.chat?'<div class="two"><button class="btn g" data-act="aitest" data-k="day">Test: yesterday</button><button class="btn g" data-act="aitest" data-k="week">Test: last week</button></div>':''}</div>`};
 const vPushSet=()=>{const R=rems(),st={on:'On on this device ✓',off:'Off on this device',denied:'Blocked. Allow it in iPhone Settings → Notifications.',home:'On iPhone: add the app to the Home Screen and open it from there first.',no:'This browser does not support push.','?':'Checking…'}[pushSt];
  return `<div class="card"><h3>🔔 Notifications</h3><p class="mut" style="margin:0 0 10px">Sent by the server, so they arrive even when the app is closed. Each device needs its own "Turn on".</p>
 <p style="margin:0 0 10px;font-weight:600">${st}</p>
@@ -1274,6 +1278,8 @@ document.addEventListener('click',async e=>{
  else if(a=='tgon'){PR.tg={...tg(),on:b.dataset.v=='1'};savePR();render()}
  else if(a=='tgfind')tgDetect()
  else if(a=='tgpick'){PR.tg={...tg(),chat:+b.dataset.id,title:b.dataset.t,on:true};TGC=[];savePR();render();toast('Group saved')}
+ else if(a=='aiset'){PR.ai={...(PR.ai||{}),[b.dataset.k]:b.dataset.v=='1'};PR.tz=Intl.DateTimeFormat().resolvedOptions().timeZone;savePR();render()}
+ else if(a=='aitest'){toast('Asking the AI…');sb.functions.invoke('ai-report',{body:{kind:b.dataset.k}}).then(({data:r,error})=>toast(error?'Error: '+error.message:r.error?'Error: '+r.error:r.result=='sent'?'Sent to Telegram':r.result))}
  else if(a=='tgtest')tgSend('👋 Time Log is connected.')
  else if(a=='fnext'){closeSheet();focusSheet()}
  else if(a=='pon')pushOn()
