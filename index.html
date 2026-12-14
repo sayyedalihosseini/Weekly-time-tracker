@@ -260,9 +260,9 @@ body.dragging .ps{border-color:color-mix(in srgb,var(--ac) 35%,transparent)}
 .ps.hl{border-color:var(--ac)!important;background:color-mix(in srgb,var(--ac) 10%,var(--bg))}
 .psh{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--mu);text-transform:uppercase;margin-bottom:2px}
 .psh .pill{padding:4px 10px;font-size:12px;font-weight:500;letter-spacing:0;text-transform:none}
-.pi{display:grid;grid-template-columns:auto 22px minmax(0,1fr) 24px;align-items:center;gap:6px;padding:1px 0}
+.pi{display:grid;grid-template-columns:auto 22px minmax(0,1fr) 22px 24px;align-items:center;gap:6px;padding:1px 0}
 .pdg{cursor:grab;color:var(--mu);font-size:14px;user-select:none;-webkit-user-select:none;opacity:.45;width:12px}.pi:hover .pdg{opacity:1}
-@media(hover:none){.pdg{display:none}.pi{grid-template-columns:22px minmax(0,1fr) 24px}}
+@media(hover:none){.pdg{display:none}.pi{grid-template-columns:22px minmax(0,1fr) 22px 24px}}
 .st{width:20px;height:20px;border-radius:50%;border:2.5px solid color-mix(in srgb,var(--mu) 70%,transparent);background:transparent;padding:0;cursor:pointer;display:inline-block;flex:none;transition:transform .15s}
 .st:active{transform:scale(.8)}
 .st.s1{border-color:#eab308;background:radial-gradient(circle,#eab308 0 38%,transparent 42%)}
@@ -310,6 +310,7 @@ body.noxp .set>input[data-f="xp"],body.noxp .set.mut>span:nth-child(3){visibilit
 @media(max-width:759px){.rmr input{font-size:16px!important}}
 @media(min-width:1180px){body.noxp .wgrid .dc:not(.yr){grid-column:span 3}}
 .fxs{margin:0 0 14px}
+.pdu{font-size:14px}
 </style>
 </head>
 <body>
@@ -631,7 +632,7 @@ function planText(raw){if(!isP(raw))return String(raw||'').trim();let P;try{P=fi
  return o.join('\n').trim()}
 function planCard(){const P=getP(),all=SECS.flatMap(([k])=>P.sec[k]),dn=all.filter(it=>itStat(it)==2).length;
  const sec=SECS.map(([k,l,e])=>`<div class="ps" data-sec="${k}"><div class="psh"><span>${e} ${l}</span><button class="pill" data-act="pfrom" data-sec="${k}">+ To-do</button></div>
-${P.sec[k].map(it=>{const s=itStat(it),lk=!!(it.tid&&tOf(it.tid));return `<div class="pi s${s}" data-sec="${k}" data-id="${it.id}"><span class="pdg" draggable="true" title="Drag">⠿</span><button class="st s${s}" data-act="pst" data-sec="${k}" data-id="${it.id}" title="${STN[s]} (tap to change)" aria-label="${STN[s]}"></button>${lk?`<button class="pit plk" data-act="ted" data-id="${it.tid}">${esc(itText(it))}<small>📝</small></button>`:`<input class="pit" type="text" maxlength="80" value="${esc(it.t)}" data-sec="${k}" data-id="${it.id}" enterkeyhint="done">`}<button class="px" data-act="pdel" data-sec="${k}" data-id="${it.id}" aria-label="Remove">×</button></div>`}).join('')}
+${P.sec[k].map(it=>{const s=itStat(it),lk=!!(it.tid&&tOf(it.tid));return `<div class="pi s${s}" data-sec="${k}" data-id="${it.id}"><span class="pdg" draggable="true" title="Drag">⠿</span><button class="st s${s}" data-act="pst" data-sec="${k}" data-id="${it.id}" title="${STN[s]} (tap to change)" aria-label="${STN[s]}"></button>${lk?`<button class="pit plk" data-act="ted" data-id="${it.tid}">${esc(itText(it))}<small>📝</small></button>`:`<input class="pit" type="text" maxlength="80" value="${esc(it.t)}" data-sec="${k}" data-id="${it.id}" enterkeyhint="done">`}<button class="px pdu" data-act="pdup" data-sec="${k}" data-id="${it.id}" aria-label="Also add to another section" title="Also add to another section">⧉</button><button class="px" data-act="pdel" data-sec="${k}" data-id="${it.id}" aria-label="Remove">×</button></div>`}).join('')}
 <input class="pin" type="text" maxlength="80" data-sec="${k}" placeholder="+ Add" enterkeyhint="enter" autocomplete="off"></div>`).join('');
  return `<section class="card plan pc ${planShut?'shut':''}"><div class="wch" style="margin-bottom:4px"><h3>📋 Plan for ${day==todayIdx()&&week==monday()?'today':DN[day]}</h3><span class="wcv grow" style="text-align:right">${all.length?dn+'/'+all.length+' ✓':''}</span><button class="pill" data-act="pcopy" title="Copy the plan as text">📋 Copy</button><button class="pill pt" data-act="pt">${planShut?'Show':'Hide'}</button></div>
 <div class="slg">${STN.map((n,i)=>`<span><i class="st s${i}"></i> ${n}</span>`).join('')}</div>
@@ -641,11 +642,20 @@ ${P.sec[k].map(it=>{const s=itStat(it),lk=!!(it.tid&&tOf(it.tid));return `<div c
 ${P.notes?`<label class="ptl">🗒️ Notes</label><textarea class="ptx" data-k="notes" rows="3">${esc(P.notes)}</textarea>`:''}</div></section>`}
 function pFind(P,sec,id){const L=P.sec[sec]||[];const i=L.findIndex(x=>x.id==id);return[L,i]}
 function pAdd(sec,txt){const P=getP();String(txt).replace(/\r/g,'').split('\n').map(l=>LAT(l.trim().replace(/^(⚪|🟢|🟡|🔴|[-*•])️?\s*/,'')).trim()).filter(Boolean).forEach(t=>P.sec[sec].push({id:uid().slice(0,8),t,s:0}));setP(P)}
-function pAddTodo(sec,tid,before){const P=getP();let it=null;SECS.forEach(([k])=>{const L=P.sec[k],i=L.findIndex(x=>x.tid==tid);if(i>=0)it=L.splice(i,1)[0]});
- it=it||{id:uid().slice(0,8),tid,s:0};pIns(P,sec,it,before);setP(P)}
+// the same task can sit in several sections; copies share one status (key: to-do id, or copy group)
+const pKey=it=>it.tid?'t:'+it.tid:'g:'+(it.g||it.id);
+function pSync(P,it,v){const k=pKey(it);SECS.forEach(([s2])=>P.sec[s2].forEach(x=>{if(pKey(x)==k)x.s=v}))}
+function pAddTodo(sec,tid,before){const P=getP(),L=P.sec[sec],i=L.findIndex(x=>x.tid==tid);let it;
+ if(i>=0)it=L.splice(i,1)[0];else{const o=SECS.flatMap(([k])=>P.sec[k]).find(x=>x.tid==tid);it={id:uid().slice(0,8),tid,s:o?o.s||0:0}}
+ pIns(P,sec,it,before);setP(P)}
+function pCopy(from,id,to){const P=getP(),[L,i]=pFind(P,from,id);if(i<0)return;const it=L[i];if(P.sec[to].some(x=>pKey(x)==pKey(it)))return toast('Already in that section');
+ if(!it.tid&&!it.g)it.g=it.id;P.sec[to].push({id:uid().slice(0,8),tid:it.tid||undefined,g:it.tid?undefined:it.g,t:it.t,s:it.s||0});setP(P)}
+function copySheet(from,id){const nm=(SECS.find(z=>z[0]==from)||[])[1];
+ $('#sheet').innerHTML=`<div><div class="row"><h3 class="grow" style="margin:0">⧉ Also add to…</h3><button class="pill" data-act="close">Close</button></div><p class="mut" style="margin:4px 0 8px">The copy shares one status with the original.</p>
+${SECS.filter(([k])=>k!=from).map(([k,l,e])=>`<button class="hrw" data-act="pcp" data-from="${from}" data-id="${id}" data-to="${k}"><span>${e} ${l}</span><span>＋</span></button>`).join('')}</div>`;$('#sheet').classList.add('open')}
 function pIns(P,sec,it,before){const L=P.sec[sec],j=before?L.findIndex(x=>x.id==before):-1;if(j>=0)L.splice(j,0,it);else L.push(it)}
 function pMove(from,id,to,before){if(from==to&&id==before)return;const P=getP(),[L,i]=pFind(P,from,id);if(i<0)return;const it=L.splice(i,1)[0];pIns(P,to,it,before);setP(P)}
-function pickSheet(sec){const P=getP(),used=new Set(SECS.flatMap(([k])=>P.sec[k].map(x=>x.tid).filter(Boolean))),L=tLists().open.filter(x=>!used.has(x.id)),nm=(SECS.find(z=>z[0]==sec)||[])[1];
+function pickSheet(sec){const P=getP(),used=new Set(P.sec[sec].map(x=>x.tid).filter(Boolean)),L=tLists().open.filter(x=>!used.has(x.id)),nm=(SECS.find(z=>z[0]==sec)||[])[1];
  $('#sheet').innerHTML=`<div><div class="row"><h3 class="grow" style="margin:0">📝 Add to ${nm}</h3><button class="pill" data-act="close">Done</button></div>
 ${L.length?L.map(x=>`<button class="hrw" data-act="ppick" data-sec="${sec}" data-id="${x.id}"><span>${esc(x.text)}</span><span>${x.due?fmt(x.due):''}</span><span>＋</span></button>`).join(''):'<p class="mut">No open tasks left. Add some in To-do.</p>'}</div>`;
  $('#sheet').classList.add('open')}
@@ -728,7 +738,7 @@ function fxBegin(){ls('focus',FX);PR.fx=FX;savePR();fxJob();fxCopy(fxMsg(FX,0,fa
 function fxCopy(t){copyText(t).then(ok=>toast(ok===false?'Could not copy':'Copied: '+t.slice(0,40)+'…'))}
 function focusStart(){const txt=LAT(($('#ftx').value||'').trim()),pick=FS.C&&FS.C[FS.i];const cat=+$('#fcat').value,task=txt||(pick&&pick.t)||(cats[cat]?cats[cat].n:'FOCUS');
 ls('fcat',cat);FX={t0:Date.now(),dur:FS.dur,task,cat,ref:txt||!pick?null:pick.ref};
- if(FX.ref&&FX.ref.sec&&week==monday()){const P=getP(todayIdx()),L=P.sec[FX.ref.sec],it=L&&L.find(x=>x.id==FX.ref.id);if(it&&(it.s||0)==0){it.s=1;data.p[todayIdx()]=PFX+JSON.stringify(P);save()}}
+ if(FX.ref&&FX.ref.sec&&week==monday()){const P=getP(todayIdx()),L=P.sec[FX.ref.sec],it=L&&L.find(x=>x.id==FX.ref.id);if(it&&(it.s||0)==0){pSync(P,it,1);data.p[todayIdx()]=PFX+JSON.stringify(P);save()}}
  fxBegin();closeSheet();FS.i=-1;render();focusOverlay()}
 // ---- focus sound: off / soft tick / brown noise (Web Audio, generated, no files) ----
 let SND={ctx:null,node:null,t:null};const sndMode=()=>ls('fsnd')||'off';
@@ -766,7 +776,7 @@ function alarmOff(){if(ALM){clearInterval(ALM);ALM=null}}
 // the browser only allows copying after a tap, so a time-up summary is copied on your next tap anywhere
 document.addEventListener('click',()=>{if(fxPend){const t=fxPend;fxPend=null;fxCopy(t)}},true);
 function focusMark(v){const F=FX_LAST;if(!F||!F.ref)return;
- if(F.ref.sec&&week==monday()){const P=getP(todayIdx()),L=P.sec[F.ref.sec],it=L&&L.find(x=>x.id==F.ref.id);if(it){it.s=v;data.p[todayIdx()]=PFX+JSON.stringify(P);save()}}
+ if(F.ref.sec&&week==monday()){const P=getP(todayIdx()),L=P.sec[F.ref.sec],it=L&&L.find(x=>x.id==F.ref.id);if(it){pSync(P,it,v);data.p[todayIdx()]=PFX+JSON.stringify(P);save()}}
  const x=F.ref.tid&&tOf(F.ref.tid);if(x&&(v==2)!==!!x.done_at)put2('todos',{...strip(x),done_at:v==2?new Date().toISOString():null})}
 function xpAdopt(){if(typeof PR.noxp=='boolean'&&PR.noxp!==noXP){noXP=PR.noxp;noXP?ls('noxp',1):localStorage.removeItem('wtt:noxp');document.body.classList.toggle('noxp',noXP);renderSoft()}}
 function fxAdopt(){xpAdopt();const r=PR.fx&&PR.fx.t0?PR.fx:null;
@@ -1249,8 +1259,10 @@ document.addEventListener('click',async e=>{
   put2('todos',{...strip(x),items:its,done_at:all?(x.done_at||new Date().toISOString()):null});render()}}
  else if(a=='tdue'){$('#tdt').value=b.dataset.v;document.querySelectorAll('[data-act=tdue]').forEach(z=>z.classList.toggle('on',z===b))}
  else if(a=='tdn'){showDone=!showDone;render()}
- else if(a=='pst'){const P=getP(),[L,k]=pFind(P,b.dataset.sec,b.dataset.id);if(k>=0){const it=L[k],ns=(itStat(it)+1)%4;it.s=ns;setP(P);
+ else if(a=='pst'){const P=getP(),[L,k]=pFind(P,b.dataset.sec,b.dataset.id);if(k>=0){const it=L[k],ns=(itStat(it)+1)%4;pSync(P,it,ns);setP(P);
   const x=it.tid&&tOf(it.tid);if(x&&(ns==2)!==!!x.done_at)put2('todos',{...strip(x),done_at:ns==2?new Date().toISOString():null});render()}}
+ else if(a=='pdup')copySheet(b.dataset.sec,b.dataset.id)
+ else if(a=='pcp'){pCopy(b.dataset.from,b.dataset.id,b.dataset.to);closeSheet();render()}
  else if(a=='pdel'){const P=getP(),[L,k]=pFind(P,b.dataset.sec,b.dataset.id);if(k>=0){L.splice(k,1);setP(P);render()}}
  else if(a=='pfrom')pickSheet(b.dataset.sec)
  else if(a=='ppick'){pAddTodo(b.dataset.sec,b.dataset.id);render();pickSheet(b.dataset.sec)}
