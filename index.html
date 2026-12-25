@@ -742,26 +742,27 @@ ls('fcat',cat);FX={t0:Date.now(),dur:FS.dur,task,cat,ref:txt||!pick?null:pick.re
  fxBegin();closeSheet();FS.i=-1;render();focusOverlay()}
 // ---- focus sound: off / soft tick / brown noise (Web Audio, generated, no files) ----
 let SND={ctx:null,node:null,t:null};const sndMode=()=>ls('fsnd')||'off';
-function sndStop(){clearInterval(SND.t);SND.t=null;try{SND.node&&SND.node.disconnect()}catch(e){}SND.node=null}
+function sndStop(){clearInterval(SND.t);SND.t=null;try{SND.src&&SND.src.stop()}catch(e){}try{SND.node&&SND.node.disconnect()}catch(e){}SND.node=null;SND.src=null}
 const sndWant=()=>!!(FX&&!FX.pz&&sndMode()!='off');
 // self-heal: the browser may suspend or break the audio engine (pause, app switch, call); revive it when needed
 function sndHeal(force){if(!sndWant())return;const A=SND.ctx;
- if(A&&A.state=='closed'){SND.ctx=null;SND.tb=null;SND.node=null}
- if(!SND.ctx||!SND.node){sndStart();return}
- if(A.state!='running'){A.resume().catch(()=>{});if(force){try{A.close()}catch(e){}SND.ctx=null;SND.tb=null;SND.node=null;sndStart()}}}
+ if(force||!A||A.state=='closed'){sndStart(true);return}
+ if(A.state!='running'){A.resume().then(()=>{if(A.state!='running')sndStart(true)}).catch(()=>sndStart(true));return}
+ if(!SND.src&&Date.now()-(SND.t0||0)>4000)sndStart(true)}
 ['pointerdown','touchend','keydown'].forEach(ev=>document.addEventListener(ev,()=>sndHeal(SND.ctx&&SND.ctx.state=='interrupted'),true));
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)sndHeal()});
-function sndStart(){sndStop();const m=sndMode();if(m=='off'||!FX)return;try{
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&sndWant())sndStart(true)});
+setInterval(()=>sndHeal(),2000); // watchdog
+function sndStart(fresh){sndStop();if(fresh&&SND.ctx){try{SND.ctx.close()}catch(e){}SND.ctx=null;SND.tb=null}SND.t0=Date.now();const m=sndMode();if(m=='off'||!FX)return;try{
  const A=SND.ctx||(SND.ctx=new (window.AudioContext||window.webkitAudioContext)());A.resume();
  if(m=='noise'){const n=A.sampleRate*4,b=A.createBuffer(1,n,A.sampleRate),d=b.getChannelData(0);let l=0;for(let i=0;i<n;i++){l=(l+.02*(Math.random()*2-1))/1.02;d[i]=l*3.5}
-  const s=A.createBufferSource(),g=A.createGain();s.buffer=b;s.loop=true;g.gain.value=.12;s.connect(g).connect(A.destination);s.start();SND.node=g}
+  const s=A.createBufferSource(),g=A.createGain();s.buffer=b;s.loop=true;g.gain.value=.12;s.connect(g).connect(A.destination);s.start();SND.node=g;SND.src=s;SND.at=Date.now()}
  else{const g=A.createGain();g.gain.value=.8;g.connect(A.destination);SND.node=g;
   (SND.tb?Promise.resolve(SND.tb):fetch('tick.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>A.decodeAudioData(b,ok,no))).then(b=>SND.tb=b)).then(b=>{if(SND.node!==g)return;
-   const s=A.createBufferSource();s.buffer=b;s.loop=true;s.loopStart=.05;s.loopEnd=b.duration-.03;s.connect(g);s.start(0,.05)}).catch(()=>{})}}catch(e){}}
+   const s=A.createBufferSource();s.buffer=b;s.loop=true;s.loopStart=.05;s.loopEnd=b.duration-.03;s.connect(g);s.start(0,.05);SND.src=s;SND.at=Date.now()}).catch(()=>{SND.tb=null})}}catch(e){}}
 function focusOverlay(){let o=$('#focus');if(!o){o=document.createElement('div');o.id='focus';document.body.appendChild(o)}
  o.innerHTML=`<div class="fxin"><p class="mut" style="margin:0">${FX.pz?'⏸ Paused · ':'Focus · '}${FX.dur?FX.dur+' min':'open timer'}</p><h2 class="fxt">${esc(FX.task)}</h2><div class="fxc">--:--</div><div class="bar fxb"><span></span></div>
 <div class="seg fxs">${[['off','🔇 Off'],['tick','⏱️ Tick'],['noise','🌊 Noise']].map(([k,l])=>`<button data-act="fsnd" data-v="${k}" class="${sndMode()==k?'on':''}">${l}</button>`).join('')}</div><div class="fxa"><button class="btn" data-act="fpause">${FX.pz?'▶ Resume':'⏸ Pause'}</button><button class="btn g" data-act="fstop">■ Finish now</button><button class="btn g" data-act="fhide">Hide</button><button class="btn g" data-act="fcancel">Cancel</button></div></div>`;o.classList.add('open');focusTick();if(!SND.node&&!FX.pz)sndStart()}
-function focusTick(){if(!FX)return;if(Date.now()%3000<1000)sndHeal();const act=fAct(FX,Date.now()),left=FX.dur?FX.dur*6e4-act:Infinity,up=!FX.dur;
+function focusTick(){if(!FX)return;const act=fAct(FX,Date.now()),left=FX.dur?FX.dur*6e4-act:Infinity,up=!FX.dur;
  const c=$('#focus .fxc');if(c){const s=up?Math.floor(act/1e3):Math.max(0,Math.ceil(left/1e3));if(s>=3600&&up){c.textContent=Math.floor(s/3600)+':'+String(Math.floor(s/60)%60).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}else c.textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');$('#focus .fxb span').style.width=up?((act/9e5)%1*100)+'%':Math.min(100,(1-left/(FX.dur*6e4))*100)+'%'}
  const pill=$('.fxpill');if(pill){pill.textContent=(FX.pz?'⏸ ':'🎯 ')+(up?Math.floor(act/6e4)+' min so far':Math.max(0,Math.ceil(left/6e4))+' min left')}
  if(!FX.pz&&left<=0)focusEnd(true)}
@@ -1294,7 +1295,7 @@ document.addEventListener('click',async e=>{
  else if(a=='fdone'){focusMark(+b.dataset.v);closeSheet();render()}
  else if(a=='fcopy')fxCopy(b.dataset.t)
  else if(a=='fcont'){const F=FX_LAST;if(F){FX={t0:Date.now(),dur:F.dur,task:F.task,cat:F.cat,ref:F.ref};fxBegin();closeSheet();render();focusOverlay()}}
- else if(a=='fsnd'){ls('fsnd',b.dataset.v);document.querySelectorAll('[data-act=fsnd]').forEach(x=>x.classList.toggle('on',x===b));sndStart()}
+ else if(a=='fsnd'){ls('fsnd',b.dataset.v);document.querySelectorAll('[data-act=fsnd]').forEach(x=>x.classList.toggle('on',x===b));sndStart(true)}
  else if(a=='tgon'){PR.tg={...tg(),on:b.dataset.v=='1'};savePR();render()}
  else if(a=='tgfind')tgDetect()
  else if(a=='tgpick'){PR.tg={...tg(),chat:+b.dataset.id,title:b.dataset.t,on:true};TGC=[];savePR();render();toast('Group saved')}
