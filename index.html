@@ -713,7 +713,7 @@ function focusCands(){const P=week==monday()?getP(todayIdx()):fixP({}),o=[];
 let FS={i:-1,dur:25};
 function focusSheet(){if(FX)return focusOverlay();const C=focusCands(),fc=ls('fcat')??af().cat;FS.C=C;
  $('#sheet').innerHTML=`<div><div class="row"><h3 class="grow" style="margin:0">🎯 Next focus block</h3><button class="pill" data-act="close">Later</button></div>
-<p class="mut" style="margin:4px 0 8px">Pick one thing. The slots fill in by themselves while you work.</p>
+${(()=>{const L=ls('flast');return L&&L.task?`<button class="btn" data-act="fsame" style="margin:8px 0 4px">🔁 Same as last: ${esc(L.task)} · ${L.dur?L.dur+' min':'open'}</button>`:''})()}<p class="mut" style="margin:4px 0 8px">Pick one thing. The slots fill in by themselves while you work.</p>
 <div class="fcl">${C.map((x,i)=>`<button class="hrw fci ${FS.i==i?'on':''}" data-act="fpick" data-i="${i}"><span>${x.lab} ${esc(x.t)}</span></button>`).join('')||'<p class="mut">No open plan items or tasks. Type one below.</p>'}</div>
 <input id="ftx" type="text" maxlength="80" placeholder="…or type what you will do" autocomplete="off">
 <div class="seg" style="margin:12px 0 4px">${[15,25,45,60,0].map(m=>`<button data-act="fdur" data-m="${m}" class="${FS.dur==m?'on':''}">${m?m+' min':'⏱ Open'}</button>`).join('')}</div>
@@ -734,7 +734,7 @@ function focusPause(){if(!FX)return;const now=Date.now();
  if(!FX.pz){FX.segs=[...(FX.segs||[]),[runS(FX),now]];FX.pz=1;pushDrop('focus:'+FX.t0);sndStop();tgState('p',FX)}
  else{FX.pz=0;FX.s=now;fxJob();sndStart();tgState('r',FX)}
  ls('focus',FX);PR.fx=FX;savePR();focusOverlay();render()}
-function fxBegin(){ls('focus',FX);PR.fx=FX;savePR();fxJob();fxCopy(fxMsg(FX,0,false));tgState('s',FX)}
+function fxBegin(){ls('flast',{task:FX.task,dur:FX.dur,cat:FX.cat,ref:FX.ref});ls('focus',FX);PR.fx=FX;savePR();fxJob();fxCopy(fxMsg(FX,0,false));tgState('s',FX)}
 function fxCopy(t){copyText(t).then(ok=>toast(ok===false?'Could not copy':'Copied: '+t.slice(0,40)+'…'))}
 function focusStart(){const txt=LAT(($('#ftx').value||'').trim()),pick=FS.C&&FS.C[FS.i];const cat=+$('#fcat').value,task=txt||(pick&&pick.t)||(cats[cat]?cats[cat].n:'FOCUS');
 ls('fcat',cat);FX={t0:Date.now(),dur:FS.dur,task,cat,ref:txt||!pick?null:pick.ref};
@@ -1287,6 +1287,7 @@ document.addEventListener('click',async e=>{
  else if(a=='fopen'){FX?focusOverlay():focusSheet()}
  else if(a=='fpick'){FS.i=+b.dataset.i;document.querySelectorAll('.fci').forEach((x,k)=>x.classList.toggle('on',k==FS.i));$('#ftx').value=''}
  else if(a=='fdur'){FS.dur=+b.dataset.m;document.querySelectorAll('[data-act=fdur]').forEach(x=>x.classList.toggle('on',x===b))}
+ else if(a=='fsame'){const L=ls('flast');if(L&&L.task){FX={t0:Date.now(),dur:L.dur,task:L.task,cat:L.cat,ref:L.ref||null};fxBegin();closeSheet();render();focusOverlay()}}
  else if(a=='fgo')focusStart()
  else if(a=='fpause')focusPause()
  else if(a=='fstop')focusEnd(false)
