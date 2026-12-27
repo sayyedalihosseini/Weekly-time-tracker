@@ -311,6 +311,7 @@ body.noxp .set>input[data-f="xp"],body.noxp .set.mut>span:nth-child(3){visibilit
 @media(min-width:1180px){body.noxp .wgrid .dc:not(.yr){grid-column:span 3}}
 .fxs{margin:0 0 14px}
 .pdu{font-size:14px}
+.nqb{display:block;margin:10px auto 0;padding:8px 14px;font-size:13px}
 </style>
 </head>
 <body>
@@ -692,12 +693,32 @@ function autoFill(){const A=af();if(!A.on||week!=monday()||!cats[A.cat]||cats[A.
  let ch=0;if(A.days[d]){const a=hm2m(A.from),b=hm2m(A.to);
   for(let i=0;i<64;i++){const s0=480+15*i,s1=s0+15,te=d0.getTime()+s1*6e4;if(s0<a||s1>b||te>now||te<=from)continue;const k=d+'-'+i;if(!data.s[k]){data.s[k]=[A.cat,LAT(A.note||'')];ch=1}}}
  ls('aflast',now);if(ch){save();renderSoft()}}
+// ---- gentle nudges: soft chime when no focus is running, and when a focus is paused ----
+const NUD=()=>({idle:true,pause:true,idleMin:5,pauseMin:3,...(PR.nud||{})});
+let nLast=Date.now();
+function chime(kind){try{const A=SND.ctx||(SND.ctx=new (window.AudioContext||window.webkitAudioContext)());if(A.state!='running')A.resume();
+ const t=A.currentTime,notes=kind=='pause'?[[392,0]]:[[523.25,0],[659.25,.18]];
+ notes.forEach(([f,d])=>{const o=A.createOscillator(),g=A.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(.05,t+d+.03);g.gain.exponentialRampToValueAtTime(.0001,t+d+1.4);o.connect(g).connect(A.destination);o.start(t+d);o.stop(t+d+1.5)})}catch(e){}}
+const quietUntil=()=>+(ls('nquiet')||0);
+function nudgeTick(){const N=NUD(),now=Date.now();if(document.hidden||ALM){nLast=now;return}
+ let kind=null,gap=0;
+ if(FX&&FX.pz&&N.pause){kind='pause';gap=N.pauseMin}
+ else if(!FX&&N.idle&&now>quietUntil()){kind='idle';gap=N.idleMin}
+ if(!kind){nLast=now;return}
+ if(now-nLast>=gap*6e4){nLast=now;chime(kind)}}
+setInterval(nudgeTick,15000);
+function quietBtn(){const N=NUD();if(!N.idle||FX)return'';const q=quietUntil();
+ return q>Date.now()?`<button class="pill nqb" data-act="nquiet" data-v="0">🔕 Quiet until ${hmT(q)} · undo</button>`:`<button class="pill nqb" data-act="nquiet" data-v="1">🔕 Quiet for 1 h</button>`}
 const vAutoSet=()=>{const A=af(),E=ev();return `<div class="card"><h3>🔁 Auto-fill fixed hours</h3><p class="mut" style="margin:0 0 10px">Fills empty slots by itself as the time passes, for example your lab hours. It never overwrites what you logged, and a slot you clear stays empty.</p>
 <div class="seg"><button data-act="afon" data-v="1" class="${A.on?'on':''}">On</button><button data-act="afon" data-v="0" class="${A.on?'':'on'}">Off</button></div>
 <div class="afw ${A.on?'':'off'}"><div class="afd">${DN.map((n,i)=>`<button class="pill ${A.days[i]?'on':''}" data-act="afday" data-d="${i}">${n}</button>`).join('')}</div>
 <div class="aft"><label>From<input type="time" step="900" min="08:00" max="24:00" data-af="from" value="${A.from}"></label><label>To<input type="time" step="900" min="08:00" max="23:59" data-af="to" value="${A.to}"></label></div>
 <label class="ptl">Category</label><select data-af="cat" style="margin-top:6px">${cats.map((c,i)=>c.x?'':`<option value="${i}" ${i==A.cat?'selected':''}>${esc(c.n)}</option>`).join('')}</select>
 <label class="ptl">Note (optional)</label><input type="text" data-af="note" maxlength="40" value="${esc(A.note)}" placeholder="e.g. LAB"></div></div>
+<div class="card"><h3>🔔 Gentle nudges</h3><p class="mut" style="margin:0 0 10px">Soft chimes while the app is open. Not alarms.</p>
+<div class="row" style="padding:6px 0;gap:8px"><span class="grow">No focus running <small class="mut">(every ${NUD().idleMin} min)</small></span><div class="seg" style="margin:0"><button data-act="nset" data-k="idle" data-v="1" class="${NUD().idle?'on':''}">On</button><button data-act="nset" data-k="idle" data-v="0" class="${NUD().idle?'':'on'}">Off</button></div></div>
+<div class="row" style="padding:6px 0;gap:8px"><span class="grow">Focus paused <small class="mut">(every ${NUD().pauseMin} min)</small></span><div class="seg" style="margin:0"><button data-act="nset" data-k="pause" data-v="1" class="${NUD().pause?'on':''}">On</button><button data-act="nset" data-k="pause" data-v="0" class="${NUD().pause?'':'on'}">Off</button></div></div>
+<button class="btn g" data-act="ntest" style="margin-top:8px">Play both</button></div>
 <div class="card"><h3>🎯 Evening focus</h3><p class="mut" style="margin:0 0 10px">After this time, the first time you open the app it asks for your next focus block.</p>
 <div class="seg"><button data-act="evon" data-v="1" class="${E.on?'on':''}">On</button><button data-act="evon" data-v="0" class="${E.on?'':'on'}">Off</button></div>
 <div class="aft ${E.on?'':'off'}"><label>From<input type="time" step="900" data-ev="at" value="${E.at}"></label></div></div>`};
@@ -734,7 +755,7 @@ function focusPause(){if(!FX)return;const now=Date.now();
  if(!FX.pz){FX.segs=[...(FX.segs||[]),[runS(FX),now]];FX.pz=1;pushDrop('focus:'+FX.t0);sndStop();tgState('p',FX)}
  else{FX.pz=0;FX.s=now;fxJob();sndStart();tgState('r',FX)}
  ls('focus',FX);PR.fx=FX;savePR();focusOverlay();render()}
-function fxBegin(){ls('flast',{task:FX.task,dur:FX.dur,cat:FX.cat,ref:FX.ref});ls('focus',FX);PR.fx=FX;savePR();fxJob();fxCopy(fxMsg(FX,0,false));tgState('s',FX)}
+function fxBegin(){nLast=Date.now();ls('flast',{task:FX.task,dur:FX.dur,cat:FX.cat,ref:FX.ref});ls('focus',FX);PR.fx=FX;savePR();fxJob();fxCopy(fxMsg(FX,0,false));tgState('s',FX)}
 function fxCopy(t){copyText(t).then(ok=>toast(ok===false?'Could not copy':'Copied: '+t.slice(0,40)+'…'))}
 function focusStart(){const txt=LAT(($('#ftx').value||'').trim()),pick=FS.C&&FS.C[FS.i];const cat=+$('#fcat').value,task=txt||(pick&&pick.t)||(cats[cat]?cats[cat].n:'FOCUS');
 ls('fcat',cat);FX={t0:Date.now(),dur:FS.dur,task,cat,ref:txt||!pick?null:pick.ref};
@@ -761,7 +782,7 @@ function sndStart(fresh){sndStop();if(fresh&&SND.ctx){try{SND.ctx.close()}catch(
    const s=A.createBufferSource();s.buffer=b;s.loop=true;s.loopStart=.05;s.loopEnd=b.duration-.03;s.connect(g);s.start(0,.05);SND.src=s;SND.at=Date.now()}).catch(()=>{SND.tb=null})}}catch(e){}}
 function focusOverlay(){let o=$('#focus');if(!o){o=document.createElement('div');o.id='focus';document.body.appendChild(o)}
  o.innerHTML=`<div class="fxin"><p class="mut" style="margin:0">${FX.pz?'⏸ Paused · ':'Focus · '}${FX.dur?FX.dur+' min':'open timer'}</p><h2 class="fxt">${esc(FX.task)}</h2><div class="fxc">--:--</div><div class="bar fxb"><span></span></div>
-<div class="seg fxs">${[['off','🔇 Off'],['tick','⏱️ Tick'],['noise','🌊 Noise']].map(([k,l])=>`<button data-act="fsnd" data-v="${k}" class="${sndMode()==k?'on':''}">${l}</button>`).join('')}</div><div class="fxa"><button class="btn" data-act="fpause">${FX.pz?'▶ Resume':'⏸ Pause'}</button><button class="btn g" data-act="fstop">■ Finish now</button><button class="btn g" data-act="fhide">Hide</button><button class="btn g" data-act="fcancel">Cancel</button></div></div>`;o.classList.add('open');focusTick();if(!SND.node&&!FX.pz)sndStart()}
+<div class="seg fxs">${[['off','🔇 Off'],['tick','⏱️ Tick'],['noise','🌊 Noise']].map(([k,l])=>`<button data-act="fsnd" data-v="${k}" class="${sndMode()==k?'on':''}">${l}</button>`).join('')}</div>${FX.pz&&NUD().pause?`<p class="mut" style="margin:0 0 10px">A soft chime every ${NUD().pauseMin} min reminds you to come back.</p>`:''}<div class="fxa"><button class="btn" data-act="fpause">${FX.pz?'▶ Resume':'⏸ Pause'}</button><button class="btn g" data-act="fstop">■ Finish now</button><button class="btn g" data-act="fhide">Hide</button><button class="btn g" data-act="fcancel">Cancel</button></div></div>`;o.classList.add('open');focusTick();if(!SND.node&&!FX.pz)sndStart()}
 function focusTick(){if(!FX)return;const act=fAct(FX,Date.now()),left=FX.dur?FX.dur*6e4-act:Infinity,up=!FX.dur;
  const c=$('#focus .fxc');if(c){const s=up?Math.floor(act/1e3):Math.max(0,Math.ceil(left/1e3));if(s>=3600&&up){c.textContent=Math.floor(s/3600)+':'+String(Math.floor(s/60)%60).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}else c.textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');$('#focus .fxb span').style.width=up?((act/9e5)%1*100)+'%':Math.min(100,(1-left/(FX.dur*6e4))*100)+'%'}
  const pill=$('.fxpill');if(pill){pill.textContent=(FX.pz?'⏸ ':'🎯 ')+(up?Math.floor(act/6e4)+' min so far':Math.max(0,Math.ceil(left/6e4))+' min left')}
@@ -770,7 +791,7 @@ function focusFillAll(F,end){const R=[...(F.segs||[])];if(!F.pz)R.push([runS(F),
 function focusFill(t0,t1){if(week!=monday())return 0;const d=todayIdx(),d0=new Date();d0.setHours(0,0,0,0);let n=0;
  for(let i=0;i<64;i++){const s0=d0.getTime()+(480+15*i)*6e4,s1=s0+9e5,ov=Math.min(t1,s1)-Math.max(t0,s0);if(ov>0&&!data.s[d+'-'+i]){data.s[d+'-'+i]=[FX.cat,FX.task.slice(0,40)];n++}}
  if(n)save();return n}
-function focusEnd(timeUp){if(!FX)return;if(!timeUp)pushDrop('focus:'+FX.t0);if(PR.fx&&PR.fx.t0==FX.t0){PR.fx=null;savePR()}const fend=FX.pz?Date.now():Math.min(Date.now(),fEnd(FX)),fmsg=fxMsg(FX,fend,true);if(!timeUp){fxCopy(fmsg);tgState('f',FX,fend)}else{copyText(fmsg).then(ok=>{if(ok===false)throw 0;toast('Copied: '+fmsg.slice(0,40)+'…')}).catch(()=>{fxPend=fmsg})}const n=focusFillAll(FX,fend),F=FX;FX=null;localStorage.removeItem('wtt:focus');
+function focusEnd(timeUp){if(!FX)return;nLast=Date.now();if(!timeUp)pushDrop('focus:'+FX.t0);if(PR.fx&&PR.fx.t0==FX.t0){PR.fx=null;savePR()}const fend=FX.pz?Date.now():Math.min(Date.now(),fEnd(FX)),fmsg=fxMsg(FX,fend,true);if(!timeUp){fxCopy(fmsg);tgState('f',FX,fend)}else{copyText(fmsg).then(ok=>{if(ok===false)throw 0;toast('Copied: '+fmsg.slice(0,40)+'…')}).catch(()=>{fxPend=fmsg})}const n=focusFillAll(FX,fend),F=FX;FX=null;localStorage.removeItem('wtt:focus');
  sndStop();const o=$('#focus');if(o)o.classList.remove('open');
  if(timeUp)alarmOn();
  FX_LAST=F;render();
@@ -905,7 +926,7 @@ function dlPaint(){const n=new Date(),m=n.getHours()*60+n.getMinutes()+n.getSeco
  document.querySelectorAll('.dlr').forEach(r=>{const T=+r.dataset.h*60,left=T-m,f=Math.min(1,Math.max(0,(m-480)/(T-480))),v=r.querySelector('.dlv');
   const x=left<=0?'passed':left<60?Math.ceil(left)+' min':Math.floor(left/60)+' h '+String(Math.floor(left%60)).padStart(2,'0')+' min';
   if(v.textContent!==x)v.textContent=x;r.classList.toggle('past',left<=0);r.querySelector('u').style.width=(f*100).toFixed(1)+'%'})}
-function hgCard(big,pg){return `<div class="card hgcard ${pg?'pg':''}">${pg?'':'<h3>⏳ Hourglass</h3>'}<div class="hg ${big?'hgbig':''}"><div class="hgw" style="transform:rotate(${hgRot}deg)">${HGSVG}</div><div class="hgm">--:--</div><div class="hgn mut"> </div><div class="mut" style="font-size:12px">${hg.every==60?'Hourly':'15-minute'} glass</div></div>${DLH}${FX?`<button class="pill fxpill" data-act="fopen">🎯</button>`:'<button class="btn fxgo" data-act="fopen">🎯 Start focus</button>'}</div>`}
+function hgCard(big,pg){return `<div class="card hgcard ${pg?'pg':''}">${pg?'':'<h3>⏳ Hourglass</h3>'}<div class="hg ${big?'hgbig':''}"><div class="hgw" style="transform:rotate(${hgRot}deg)">${HGSVG}</div><div class="hgm">--:--</div><div class="hgn mut"> </div><div class="mut" style="font-size:12px">${hg.every==60?'Hourly':'15-minute'} glass</div></div>${DLH}${FX?`<button class="pill fxpill" data-act="fopen">🎯</button>`:'<button class="btn fxgo" data-act="fopen">🎯 Start focus</button>'}${quietBtn()}</div>`}
 const nowSlot=()=>{const n=new Date();return Math.floor((n.getHours()*60+n.getMinutes()+n.getSeconds()/60-495)/15)+1};
 const trioKey=()=>monday()+'|'+todayIdx()+'|'+nowSlot();
 function vTrio(){lastTrio=trioKey();const c=nowSlot(),dd=week==monday()?data:(ls('w2:'+monday())||{s:{}}),dy=todayIdx();
@@ -1289,7 +1310,7 @@ document.addEventListener('click',async e=>{
  else if(a=='fdur'){FS.dur=+b.dataset.m;document.querySelectorAll('[data-act=fdur]').forEach(x=>x.classList.toggle('on',x===b))}
  else if(a=='fsame'){const L=ls('flast');if(L&&L.task){FX={t0:Date.now(),dur:L.dur,task:L.task,cat:L.cat,ref:L.ref||null};fxBegin();closeSheet();render();focusOverlay()}}
  else if(a=='fgo')focusStart()
- else if(a=='fpause')focusPause()
+ else if(a=='fpause'){focusPause();nLast=Date.now()}
  else if(a=='fstop')focusEnd(false)
  else if(a=='fhide'){$('#focus').classList.remove('open');if(phone()&&tab=='glass')tab='today';render()}
  else if(a=='fcancel'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Discard?';return}tgState('c',FX);sndStop();pushDrop('focus:'+FX.t0);if(PR.fx&&PR.fx.t0==FX.t0){PR.fx=null;savePR()}FX=null;localStorage.removeItem('wtt:focus');$('#focus').classList.remove('open');render()}
@@ -1303,6 +1324,9 @@ document.addEventListener('click',async e=>{
  else if(a=='aiset'){PR.ai={...(PR.ai||{}),[b.dataset.k]:b.dataset.v=='1'};PR.tz=Intl.DateTimeFormat().resolvedOptions().timeZone;savePR();render()}
  else if(a=='aitest'){toast('Asking the AI…');sb.functions.invoke('ai-report',{body:{kind:b.dataset.k}}).then(({data:r,error})=>toast(error?'Error: '+error.message:r.error?'Error: '+r.error:r.result=='sent'?'Sent to Telegram':r.result))}
  else if(a=='tgtest')tgSend('👋 Time Log is connected.')
+ else if(a=='nquiet'){b.dataset.v=='1'?ls('nquiet',Date.now()+36e5):localStorage.removeItem('wtt:nquiet');render()}
+ else if(a=='nset'){PR.nud={...NUD(),[b.dataset.k]:b.dataset.v=='1'};savePR();nLast=Date.now();render()}
+ else if(a=='ntest'){chime('idle');setTimeout(()=>chime('pause'),1800)}
  else if(a=='fnext'){closeSheet();focusSheet()}
  else if(a=='pon')pushOn()
  else if(a=='poff')pushOff()
