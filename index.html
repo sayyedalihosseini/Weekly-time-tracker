@@ -821,7 +821,7 @@ function ytCmd(f,a){const e=ytA();if(!e)return;try{if(f=='pauseVideo')e.pause();
 setInterval(()=>{const e=ytA();if(!e||!FX||!FX.yt||FX.pz)return;const exp=YT.off+ytPos(FX);if(e.readyState>0&&Math.abs(e.currentTime-exp)>4)e.currentTime=exp;if(e.paused&&!e.ended)e.play().catch(()=>{})},3000); // keep audio in step with the timer
 function ytEnsure(){let w=$('#ytp');if(!FX||!FX.yt){if(w){const e=ytA();if(e){e.pause();e.removeAttribute('src');e.load()}w.remove()}return}
  if(!w){w=document.createElement('div');w.id='ytp';w.className='hid';document.body.appendChild(w);
-  const e=document.createElement('audio');e.src='sung.m4a';e.preload='auto';e.setAttribute('playsinline','');w.appendChild(e);
+  const e=document.createElement('audio');e.src='sung.mp4';e.preload='auto';e.setAttribute('playsinline','');w.appendChild(e);
   e.addEventListener('loadedmetadata',()=>{e.currentTime=YT.off+ytPos(FX);if(!FX.pz)e.play().catch(()=>toast('Tap ▶ to start the audio'))},{once:true});
   if(!FX.pz)e.play().catch(()=>{})}}
 function ytJump(k){if(!FX||!FX.yt)return;const pos=ytPos(FX);let i=0;YT.ph.forEach((x,j)=>{if(pos>=x[0])i=j});
