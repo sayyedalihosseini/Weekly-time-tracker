@@ -301,6 +301,11 @@ body.noxp .set>input[data-f="xp"],body.noxp .set.mut>span:nth-child(3){visibilit
 .fxc{font-size:88px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1}
 .fxb{height:10px;margin:22px 0 26px}
 .fxa{display:grid;gap:10px}.fxa .btn{margin:0}
+.fxsg{display:flex;gap:5px;margin:22px 0 10px}.fxsg i{display:block;height:10px;border-radius:9px;background:var(--sf2);overflow:hidden}.fxsg i b{display:block;height:100%;width:0;background:var(--ac)}.fxsg i.brk b{background:var(--mu);opacity:.6}
+.fxsl{display:flex;gap:5px;margin:0 0 14px;font-size:11px;color:var(--mu)}.fxsl span{text-align:center;white-space:nowrap;overflow:hidden}.fxsl span.on{color:var(--ac);font-weight:700}
+.fxctl{display:flex;gap:12px;align-items:center;justify-content:center;margin:6px 0 14px}.fxctl .btn{margin:0;flex:1}.fxctl .rb{flex:0 0 56px;height:56px;border-radius:50%;padding:0;font-size:20px}
+.fxsm{display:flex;gap:8px;justify-content:center;margin-top:4px}.fxsm button{background:none;border:0;color:var(--mu);font:inherit;font-size:14px;font-weight:600;padding:8px 12px;border-radius:9px;cursor:pointer}.fxsm button:hover{background:var(--sf2);color:var(--tx)}
+.fspw{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 6px}.fspw.off{display:none}
 .fxgo{margin-top:14px}.fxpill{margin-top:14px;width:100%;padding:12px;font-size:15px;background:var(--ac);color:var(--on)}
 .fcl{max-height:38vh;overflow:auto}.fci.on{background:var(--ac);color:var(--on)}
 .afd{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}.afd .pill{padding:7px 12px}
@@ -746,10 +751,11 @@ function focusCands(){const P=week==monday()?getP(todayIdx()):fixP({}),o=[];
 let FS={i:-1,dur:25};
 function focusSheet(){if(FX)return focusOverlay();const C=focusCands(),fc=ls('fcat')??af().cat;FS.C=C;
  $('#sheet').innerHTML=`<div><div class="row"><h3 class="grow" style="margin:0">🎯 Next focus block</h3><button class="pill" data-act="close">Later</button></div>
-${(()=>{const L=ls('flast');return L&&L.task?`<button class="btn" data-act="fsame" style="margin:8px 0 4px">🔁 Same as last: ${esc(L.task)} · ${L.dur?L.dur+' min':'open'}</button>`:''})()}<button class="btn g" data-act="fsung" style="margin:4px 0">📺 Study with Dr. Sung · 3 × 50 min</button><p class="mut" style="margin:4px 0 8px">Pick one thing. The slots fill in by themselves while you work.</p>
+${(()=>{const L=ls('flast');return L&&L.task?`<button class="btn" data-act="fsame" style="margin:8px 0 4px">🔁 Same as last: ${esc(L.task)} · ${L.yt?'🎧 Sung':L.dur?L.dur+' min':'open'}</button>`:''})()}<p class="mut" style="margin:4px 0 8px">Pick one thing. The slots fill in by themselves while you work.</p>
 <div class="fcl">${C.map((x,i)=>`<button class="hrw fci ${FS.i==i?'on':''}" data-act="fpick" data-i="${i}"><span>${x.lab} ${esc(x.t)}</span></button>`).join('')||'<p class="mut">No open plan items or tasks. Type one below.</p>'}</div>
 <input id="ftx" type="text" maxlength="80" placeholder="…or type what you will do" autocomplete="off">
-<div class="seg" style="margin:12px 0 4px">${[15,25,45,60,0].map(m=>`<button data-act="fdur" data-m="${m}" class="${FS.dur==m?'on':''}">${m?m+' min':'⏱ Open'}</button>`).join('')}</div>
+<div class="seg" style="margin:12px 0 4px">${[15,25,45,60,0,-1].map(m=>`<button data-act="fdur" data-m="${m}" class="${FS.dur==m?'on':''}">${m>0?m+' min':m?'🎧 Sung':'⏱ Open'}</button>`).join('')}</div>
+<div class="fspw ${FS.dur==-1?'':'off'}"><span class="mut" style="width:100%;font-size:13px">🎧 Dr. Sung session (3 × 50 min). Start from:</span>${YT.ph.map((x,i)=>`<button class="pill ${(FS.sp||0)==i?'on':''}" data-act="fsp" data-i="${i}">${x[1]}</button>`).join('')}</div>
 <select id="fcat" style="margin-top:8px">${cats.map((c,i)=>c.x?'':`<option value="${i}" ${i==fc?'selected':''}>${esc(c.n)}</option>`).join('')}</select>
 <button class="btn" data-act="fgo">▶ Start</button></div>`;$('#sheet').classList.add('open')}
 const hmT=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
@@ -789,12 +795,12 @@ function focusPause(){if(!FX)return;const now=Date.now();
  if(!FX.pz){if(FX.yt)ytCmd('pauseVideo');FX.segs=[...(FX.segs||[]),[runS(FX),now]];FX.pz=1;pushDrop('focus:'+FX.t0);sndStop();tgState('p',FX)}
  else{if(FX.yt){ytQuiet();ytCmd('seekTo',[YT.off+ytPos(FX),true]);ytCmd('playVideo')}FX.pz=0;FX.s=now;fxJob();sndStart();tgState('r',FX)}
  ls('focus',FX);PR.fx=FX;savePR();focusOverlay();render()}
-function fxBegin(){nLast=Date.now();ls('flast',{task:FX.task,dur:FX.dur,cat:FX.cat,ref:FX.ref});ls('focus',FX);PR.fx=FX;savePR();fxJob();fxCopy(fxMsg(FX,0,false));tgState('s',FX)}
+function fxBegin(){nLast=Date.now();ls('flast',{task:FX.task,dur:FX.dur,cat:FX.cat,ref:FX.ref,yt:FX.yt||0});ls('focus',FX);PR.fx=FX;savePR();fxJob();fxCopy(fxMsg(FX,0,false));tgState('s',FX)}
 function fxCopy(t){copyText(t).then(ok=>toast(ok===false?'Could not copy':'Copied: '+t.slice(0,40)+'…'))}
 function focusStart(){const txt=LAT(($('#ftx').value||'').trim()),pick=FS.C&&FS.C[FS.i];const cat=+$('#fcat').value,task=txt||(pick&&pick.t)||(cats[cat]?cats[cat].n:'FOCUS');
-ls('fcat',cat);FX={t0:Date.now(),dur:FS.dur,task,cat,ref:txt||!pick?null:pick.ref};
+ls('fcat',cat);FX={t0:Date.now(),dur:Math.max(0,FS.dur),task,cat,ref:txt||!pick?null:pick.ref};if(FS.dur==-1){FX.yt=1;FX.yo=YT.ph[FS.sp||0][0]}
  if(FX.ref&&FX.ref.sec&&week==monday()){const P=getP(todayIdx()),L=P.sec[FX.ref.sec],it=L&&L.find(x=>x.id==FX.ref.id);if(it&&(it.s||0)==0){pSync(P,it,1);data.p[todayIdx()]=PFX+JSON.stringify(P);save()}}
- fxBegin();closeSheet();FS.i=-1;render();focusOverlay()}
+ fxBegin();if(FX.yt)ytEnsure();closeSheet();FS.i=-1;render();focusOverlay()}
 // ---- focus sound: off / soft tick / brown noise (Web Audio, generated, no files) ----
 let SND={ctx:null,node:null,t:null};const sndMode=()=>ls('fsnd')||'off';
 function sndStop(){clearInterval(SND.t);SND.t=null;try{SND.src&&SND.src.stop()}catch(e){}try{SND.node&&SND.node.disconnect()}catch(e){}SND.node=null;SND.src=null}
@@ -837,11 +843,15 @@ function ytJump(k){if(!FX||!FX.yt)return;const pos=ytPos(FX);let i=0;YT.ph.forEa
 function ytStart(){FX={t0:Date.now(),dur:0,yo:0,task:'STUDY WITH DR. SUNG',cat:+($('#fcat')?$('#fcat').value:af().cat),ref:null,yt:1};
  fxBegin();ytEnsure();closeSheet();render();focusOverlay()}
 function focusOverlay(){let o=$('#focus');if(!o){o=document.createElement('div');o.id='focus';document.body.appendChild(o)}
- o.innerHTML=`<div class="fxin"><p class="mut" style="margin:0">${FX.pz?'⏸ Paused · ':'Focus · '}${FX.yt?'Dr. Sung · 3 × 50 min':FX.dur?FX.dur+' min':'open timer'}</p><h2 class="fxt">${esc(FX.task)}</h2><div class="fxc">--:--</div><div class="bar fxb"><span></span></div>
-${FX.yt?'<div class="fxtip"><b>☕ Break: how to do it</b>'+YTIPS.map(t=>'<span>'+t+'</span>').join('')+'</div><p class="fxph"></p><div class="two fxyt"><button class="btn g" data-act="ytj" data-k="prev">⏮ Restart part</button><button class="btn g" data-act="ytj" data-k="next">⏭ Next part</button></div>':''}<div class="seg fxs" ${FX.yt?'style="display:none"':''}>${[['off','🔇 Off'],['tick','⏱️ Tick'],['noise','🌊 Noise']].map(([k,l])=>`<button data-act="fsnd" data-v="${k}" class="${sndMode()==k?'on':''}">${l}</button>`).join('')}</div>${FX.pz&&NUD().pause?`<p class="mut" style="margin:0 0 10px">A soft chime every ${NUD().pauseS} s reminds you to come back.</p>`:''}<div class="fxa"><button class="btn" data-act="fpause">${FX.pz?'▶ Resume':'⏸ Pause'}</button><button class="btn g" data-act="fstop">■ Finish now</button><button class="btn g" data-act="fhide">Hide</button><button class="btn g" data-act="fcancel">Cancel</button></div></div>`;o.classList.add('open');o.classList.toggle('yt',!!FX.yt);focusTick();ytEnsure();if(!SND.node&&!FX.pz&&!FX.yt)sndStart()}
+ const Y=FX.yt,len=i=>(YT.ph[i+1]?YT.ph[i+1][0]:YT.end-YT.off)-YT.ph[i][0];
+ o.innerHTML=`<div class="fxin"><p class="mut" style="margin:0">${FX.pz?'⏸ Paused · ':'Focus · '}${esc(cats[FX.cat]?cats[FX.cat].n:'')}${Y?' · 🎧 Dr. Sung':FX.dur?' · '+FX.dur+' min':' · open timer'}</p><h2 class="fxt">${esc(FX.task)}</h2><div class="fxc">--:--</div>
+${Y?`<div class="fxsg">${YT.ph.map((x,i)=>`<i class="${x[2]?'':'brk'}" style="flex:${len(i)}"><b></b></i>`).join('')}</div><div class="fxsl">${YT.ph.map((x,i)=>`<span style="flex:${len(i)}">${x[2]?'P'+(YT.ph.slice(0,i+1).filter(z=>z[2]).length):'☕'}</span>`).join('')}</div><p class="fxph"></p><div class="fxtip"><b>☕ Break: how to do it</b>${YTIPS.map(t=>'<span>'+t+'</span>').join('')}</div>`:'<div class="bar fxb"><span></span></div>'}
+${Y?'':`<div class="seg fxs">${[['off','🔇 Off'],['tick','⏱️ Tick'],['noise','🌊 Noise']].map(([k,l])=>`<button data-act="fsnd" data-v="${k}" class="${sndMode()==k?'on':''}">${l}</button>`).join('')}</div>`}${FX.pz&&NUD().pause?`<p class="mut" style="margin:0 0 10px">You'll get a reminder every minute to come back.</p>`:''}
+<div class="fxctl">${Y?'<button class="btn g rb" data-act="ytj" data-k="prev" title="Restart part">⏮</button>':''}<button class="btn" data-act="fpause">${FX.pz?'▶ Resume':'⏸ Pause'}</button>${Y?'<button class="btn g rb" data-act="ytj" data-k="next" title="Next part">⏭</button>':''}</div>
+<div class="fxsm"><button data-act="fstop">■ Finish</button><button data-act="fhide">Hide</button><button data-act="fcancel">Cancel</button></div></div>`;o.classList.add('open');o.classList.toggle('yt',!!FX.yt);focusTick();ytEnsure();if(!SND.node&&!FX.pz&&!FX.yt)sndStart()}
 function focusTick(){if(!FX)return;if(FX.yt){const pos=ytPos(FX);if(pos>=YT.end-YT.off&&!FX.pz){focusEnd(true);return}const P=ytPhase(pos),e=$('.fxph');const tip=$('.fxtip');if(tip)tip.style.display=P.work?'none':'flex';if(e)e.textContent=P.name+' · total '+Math.floor(fAct(FX,Date.now())/6e4)+' min focused';
  const c=$('#focus .fxc'),L=Math.max(0,P.left);if(c)c.textContent=String(Math.floor(L/60)).padStart(2,'0')+':'+String(L%60).padStart(2,'0');
- const bs=$('#focus .fxb span');if(bs){const i=YT.ph.findIndex(x=>x[1]==P.name),len=(YT.ph[i+1]?YT.ph[i+1][0]:YT.end-YT.off)-YT.ph[i][0];bs.style.width=Math.min(100,(1-L/len)*100)+'%'}
+ const ci=YT.ph.findIndex(x=>x[1]==P.name);document.querySelectorAll('#focus .fxsg b').forEach((b,i)=>{const ln=(YT.ph[i+1]?YT.ph[i+1][0]:YT.end-YT.off)-YT.ph[i][0];b.style.width=(i<ci?100:i>ci?0:Math.min(100,(1-L/ln)*100))+'%'});document.querySelectorAll('#focus .fxsl span').forEach((x,i)=>x.classList.toggle('on',i==ci));
  const pill=$('.fxpill');if(pill)pill.textContent=(FX.pz?'⏸ ':'')+P.name+' · '+Math.ceil(L/60)+' min';return}const act=fAct(FX,Date.now()),left=FX.dur?FX.dur*6e4-act:Infinity,up=!FX.dur;
  const c=$('#focus .fxc');if(c){const s=up?Math.floor(act/1e3):Math.max(0,Math.ceil(left/1e3));if(s>=3600&&up){c.textContent=Math.floor(s/3600)+':'+String(Math.floor(s/60)%60).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}else c.textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');$('#focus .fxb span').style.width=up?((act/9e5)%1*100)+'%':Math.min(100,(1-left/(FX.dur*6e4))*100)+'%'}
  const pill=$('.fxpill');if(pill){pill.textContent=(FX.pz?'⏸ ':'🎯 ')+(up?Math.floor(act/6e4)+' min so far':Math.max(0,Math.ceil(left/6e4))+' min left')}
@@ -1366,11 +1376,12 @@ document.addEventListener('click',async e=>{
  else if(a=='evon'){PR.ev={...ev(),on:b.dataset.v=='1'};savePR();render()}
  else if(a=='fopen'){FX?focusOverlay():focusSheet()}
  else if(a=='fpick'){FS.i=+b.dataset.i;document.querySelectorAll('.fci').forEach((x,k)=>x.classList.toggle('on',k==FS.i));$('#ftx').value=''}
- else if(a=='fdur'){FS.dur=+b.dataset.m;document.querySelectorAll('[data-act=fdur]').forEach(x=>x.classList.toggle('on',x===b))}
+ else if(a=='fdur'){FS.dur=+b.dataset.m;document.querySelectorAll('[data-act=fdur]').forEach(x=>x.classList.toggle('on',x===b));const w=$('.fspw');if(w)w.classList.toggle('off',FS.dur!=-1)}
+ else if(a=='fsp'){FS.sp=+b.dataset.i;document.querySelectorAll('[data-act=fsp]').forEach(x=>x.classList.toggle('on',x===b))}
  else if(a=='fsung')ytStart()
  else if(a=='ytj')ytJump(b.dataset.k)
  else if(a=='ytv'){ls('ytshow')?localStorage.removeItem('wtt:ytshow'):ls('ytshow',1);ytEnsure();b.textContent=ls('ytshow')?'🙈 Hide video':'📺 Show video'}
- else if(a=='fsame'){const L=ls('flast');if(L&&L.task){FX={t0:Date.now(),dur:L.dur,task:L.task,cat:L.cat,ref:L.ref||null};fxBegin();closeSheet();render();focusOverlay()}}
+ else if(a=='fsame'){const L=ls('flast');if(L&&L.task){FX={t0:Date.now(),dur:L.dur,task:L.task,cat:L.cat,ref:L.ref||null};if(L.yt){FX.yt=1;FX.yo=0}fxBegin();if(FX.yt)ytEnsure();closeSheet();render();focusOverlay()}}
  else if(a=='fgo')focusStart()
  else if(a=='fpause'){focusPause();nLast=Date.now()}
  else if(a=='fstop')focusEnd(false)
