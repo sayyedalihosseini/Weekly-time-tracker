@@ -760,7 +760,7 @@ async function tgState(k,F,end){const T=tg();if(!T.on||!T.chat||!(sb&&user))retu
 function fxJob(){if(FX.dur&&!FX.pz)pushJob('focus:'+FX.t0,fEnd(FX),'⏰ Focus block done',FX.task+' · '+FX.dur+' MIN. OPEN THE APP TO LOG IT.',tg().on?tgMsg('f',FX,fEnd(FX)):null,FX.tgid)}
 function focusPause(){if(!FX)return;const now=Date.now();
  if(!FX.pz){if(FX.yt)ytCmd('pauseVideo');FX.segs=[...(FX.segs||[]),[runS(FX),now]];FX.pz=1;pushDrop('focus:'+FX.t0);sndStop();tgState('p',FX)}
- else{if(FX.yt){ytCmd('seekTo',[YT.off+ytPos(FX),true]);ytCmd('playVideo')}FX.pz=0;FX.s=now;fxJob();sndStart();tgState('r',FX)}
+ else{if(FX.yt){ytQuiet();ytCmd('seekTo',[YT.off+ytPos(FX),true]);ytCmd('playVideo')}FX.pz=0;FX.s=now;fxJob();sndStart();tgState('r',FX)}
  ls('focus',FX);PR.fx=FX;savePR();focusOverlay();render()}
 function fxBegin(){nLast=Date.now();ls('flast',{task:FX.task,dur:FX.dur,cat:FX.cat,ref:FX.ref});ls('focus',FX);PR.fx=FX;savePR();fxJob();fxCopy(fxMsg(FX,0,false));tgState('s',FX)}
 function fxCopy(t){copyText(t).then(ok=>toast(ok===false?'Could not copy':'Copied: '+t.slice(0,40)+'…'))}
@@ -792,16 +792,24 @@ const YT={id:'74cOUSKXMz0',off:67,end:10196,ph:[[0,'🎯 Pomodoro 1',1],[3000,'�
 const ytPhase=sec=>{let p=YT.ph[0];YT.ph.forEach(x=>{if(sec>=x[0])p=x});const nx=YT.ph.find(x=>x[0]>sec);return{name:p[1],work:p[2],left:(nx?nx[0]:YT.end-YT.off)-sec}};
 const YTIPS=['1. Stand up and step away from the desk.','2. Eyes off screens: look far away, out of a window if you can.','3. Drink water. Move for 1–2 minutes: stretch or walk.','4. No phone, no messages, no feeds.','5. Last 2 minutes: sit back down and say what you will do first in the next pomodoro.'];
 const ytPos=F=>Math.floor(fAct(F,Date.now())/1e3)+(F.yo||0);
+// start silent; fade in only once the real video (not an ad) is playing at our position
+let YTI={t:null,fade:null,on:false,want:0};
+function ytFadeIn(){clearInterval(YTI.fade);YTI.on=true;let v=0;ytCmd('unMute');ytCmd('setVolume',[0]);YTI.fade=setInterval(()=>{v=Math.min(100,v+5);ytCmd('setVolume',[v]);if(v>=100)clearInterval(YTI.fade)},300)}
+function ytQuiet(){clearInterval(YTI.fade);YTI.on=false;ytCmd('mute');YTI.want=Date.now()}
+addEventListener('message',e=>{if(!/youtube/.test(e.origin||''))return;let d;try{d=typeof e.data=='string'?JSON.parse(e.data):e.data}catch(x){return}
+ const i=d&&d.info;if(!i||YTI.on||!FX||!FX.yt||FX.pz)return;
+ const exp=YT.off+ytPos(FX);if(i.playerState===1&&typeof i.currentTime=='number'&&Math.abs(i.currentTime-exp)<20)ytFadeIn()});
+setInterval(()=>{if(FX&&FX.yt&&!FX.pz&&!YTI.on&&YTI.want&&Date.now()-YTI.want>45000)ytFadeIn()},5000); // fallback
 function ytCmd(f,a){const i=$('#ytp iframe');if(i)try{i.contentWindow.postMessage(JSON.stringify({event:'command',func:f,args:a||[]}),'*')}catch(e){}}
 function ytEnsure(){let w=$('#ytp');if(!FX||!FX.yt){if(w)w.remove();return}
  if(!w){w=document.createElement('div');w.id='ytp';document.body.appendChild(w);
   const at=YT.off+ytPos(FX);
-  w.innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${YT.id}?start=${at}&autoplay=${FX.pz?0:1}&playsinline=1&enablejsapi=1&rel=0&modestbranding=1" allow="autoplay; encrypted-media" title="Study with Dr. Sung"></iframe>`}
+  w.innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${YT.id}?start=${at}&autoplay=${FX.pz?0:1}&mute=1&playsinline=1&enablejsapi=1&rel=0&modestbranding=1&origin=${encodeURIComponent(location.origin)}" allow="autoplay; encrypted-media" onload="this.contentWindow.postMessage(JSON.stringify({event:'listening',id:'ytp'}),'*');ytQuiet()" title="Study with Dr. Sung"></iframe>`}
  w.classList.toggle('mini',!($('#focus')&&$('#focus').classList.contains('open')));w.classList.toggle('hid',!ls('ytshow'))}
 function ytJump(k){if(!FX||!FX.yt)return;const pos=ytPos(FX);let i=0;YT.ph.forEach((x,j)=>{if(pos>=x[0])i=j});
  let t=k=='next'?(YT.ph[i+1]?YT.ph[i+1][0]:YT.end-YT.off):k=='prev'?(pos-YT.ph[i][0]<20&&i>0?YT.ph[i-1][0]:YT.ph[i][0]):YT.ph[i][0];
  if(k=='next'&&!YT.ph[i+1]){focusEnd(false);return}
- FX.yo=(FX.yo||0)+(t-pos);ls('focus',FX);PR.fx=FX;savePR();ytCmd('seekTo',[YT.off+t,true]);if(!FX.pz)ytCmd('playVideo');
+ FX.yo=(FX.yo||0)+(t-pos);ls('focus',FX);PR.fx=FX;savePR();ytQuiet();ytCmd('seekTo',[YT.off+t,true]);if(!FX.pz)ytCmd('playVideo');
  toast(k=='next'?'Jumped to '+ytPhase(t).name:'Back to '+ytPhase(t).name);focusOverlay()}
 function ytStart(){FX={t0:Date.now(),dur:0,yo:0,task:'STUDY WITH DR. SUNG',cat:+($('#fcat')?$('#fcat').value:af().cat),ref:null,yt:1};
  fxBegin();closeSheet();render();focusOverlay()}
