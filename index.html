@@ -754,10 +754,32 @@ const fEnd=F=>F.dur&&!F.pz?runS(F)+F.dur*6e4-segSum(F):Infinity,fMin=(F,end)=>Ma
 const fxMsg=(F,end,done)=>done?`✅ Finished focus: ${F.task} · ${fMin(F,end)} min (${hmT(F.t0)}–${hmT(end)})`:F.dur?`🎯 Starting focus: ${F.task} · ${F.dur} min (${hmT(F.t0)}–${hmT(fEnd(F))})`:`🎯 Starting focus: ${F.task} · open timer (from ${hmT(F.t0)})`;
 const tgMsg=(k,F,end)=>k=='s'?`🎯 Started: ${F.task} · ${F.yt?'3 × 50 min':F.dur?F.dur+' min':'open timer'}`:k=='r'?`▶️ Resumed: ${F.task} · ${fMin(F,Date.now())} min done`:k=='p'?`⏸ Paused: ${F.task} · ${fMin(F,Date.now())} min done`:k=='f'?`✅ Finished: ${F.task} · ${fMin(F,end)} min`:`❌ Cancelled: ${F.task} · ${Math.round(fAct(F,Date.now())/6e4)} min`;
 // one Telegram message per timer: each new state deletes the previous message
-async function tgState(k,F,end){const T=tg();if(!T.on||!T.chat||!(sb&&user))return;const del=F.tgid||null,id0=F.t0;
- try{const{data:r}=await sb.functions.invoke('tg',{body:{text:tgMsg(k,F,end),del}});if(!r||!r.id)return;
-  if(FX&&FX.t0==id0&&(k=='s'||k=='p'||k=='r')){FX.tgid=r.id;ls('focus',FX);PR.fx=FX;savePR();if(!FX.pz&&FX.dur&&sb&&user)sb.from('push_jobs').update({tg_del:r.id}).eq('user_id',user.id).eq('key','focus:'+FX.t0).then(()=>{})}}catch(e){}}
-function fxJob(){if(FX.dur&&!FX.pz)pushJob('focus:'+FX.t0,fEnd(FX),'⏰ Focus block done',FX.task+' · '+FX.dur+' MIN. OPEN THE APP TO LOG IT.',tg().on?tgMsg('f',FX,fEnd(FX)):null,FX.tgid)}
+// Telegram: max 2 messages a day. Message A = day log (plan + finished flows, edited in place).
+// Message B = live status of the current flow (each new state deletes the previous one).
+function tgDay(){const t=tday();let D=PR.tgd;if(!D||D.day!==t)D={day:t,aid:null,bid:null,done:[]};return D}
+// first run of this feature on a day: rebuild finished flows from today's slots that carry a task note
+function tgSeed(){if(week!=monday())return[];const d=todayIdx(),o=[];let c=null;
+ for(let i=0;i<64;i++){const v=data.s[d+'-'+i];if(v&&v[1]&&c&&c.cat==v[0]&&c.t==v[1]&&c.e==i){c.e=i+1}else{if(c)o.push(c);c=v&&v[1]?{cat:v[0],t:v[1],s:i,e:i+1}:null}}
+ if(c)o.push(c);return o.map(x=>({t:x.t,m:(x.e-x.s)*15,a:tm(x.s),b:tm(x.e)}))}
+function tgToday(){const T=tg();if(!T.on||!T.chat||!(sb&&user))return;const t=tday();if(ls('tgseed')===t)return;ls('tgseed',t);
+ const D=tgDay();if(D.aid)return;if(!D.done.length)D.done=tgSeed();PR.tgd=D;savePR();tgDayLog()}
+function tgDayText(D){const ti=todayIdx(),pt=week==monday()?planText(data.p[ti]||''):'';
+ const dn=D.done.length?D.done.map(x=>`✅ ${x.t} · ${x.m} min (${x.a}–${x.b})`).join('\n')+`\nΣ ${D.done.reduce((a,x)=>a+x.m,0)} min focused`:'No finished flows yet.';
+ return `📅 ${fmtDate(D.day)}\n\n📋 PLAN\n${pt||"Ali didn't write a plan today."}\n\n— — —\n🏁 FINISHED FLOWS\n${dn}`}
+async function tgCall(body){const{data:r,error}=await sb.functions.invoke('tg',{body});if(error)throw error;return r||{}}
+let tgBusy=Promise.resolve();
+const tgQ=fn=>tgBusy=tgBusy.then(fn).catch(()=>{});
+function tgDayLog(){const T=tg();if(!T.on||!T.chat||!(sb&&user))return Promise.resolve();
+ return tgQ(async()=>{const D=tgDay(),text=tgDayText(D);
+  if(D.aid){const r=await tgCall({edit:D.aid,text});if(r.ok)return}
+  const r=await tgCall({text});if(r.id){D.aid=r.id;PR.tgd=D;savePR()}})}
+async function tgState(k,F,end){const T=tg();if(!T.on||!T.chat||!(sb&&user))return;const id0=F.t0;
+ if(k=='s'&&!tgDay().aid)await tgDayLog();
+ return tgQ(async()=>{const D=tgDay(),r=await tgCall({text:tgMsg(k,F,end),del:D.bid||null});if(!r.id)return;
+  D.bid=r.id;PR.tgd=D;savePR();
+  if(FX&&FX.t0==id0&&!FX.pz&&FX.dur&&(k=='s'||k=='r'))sb.from('push_jobs').update({tg_del:r.id}).eq('user_id',user.id).eq('key','focus:'+FX.t0).then(()=>{})})}
+function tgFinished(F,end){const D=tgDay();D.done.push({t:F.task,m:fMin(F,end),a:hmT(F.t0),b:hmT(end)});PR.tgd=D;savePR();tgDayLog()}
+function fxJob(){if(FX.dur&&!FX.pz)pushJob('focus:'+FX.t0,fEnd(FX),'⏰ Focus block done',FX.task+' · '+FX.dur+' MIN. OPEN THE APP TO LOG IT.',tg().on?tgMsg('f',FX,fEnd(FX)):null,tgDay().bid)}
 function focusPause(){if(!FX)return;const now=Date.now();
  if(!FX.pz){if(FX.yt)ytCmd('pauseVideo');FX.segs=[...(FX.segs||[]),[runS(FX),now]];FX.pz=1;pushDrop('focus:'+FX.t0);sndStop();tgState('p',FX)}
  else{if(FX.yt){ytQuiet();ytCmd('seekTo',[YT.off+ytPos(FX),true]);ytCmd('playVideo')}FX.pz=0;FX.s=now;fxJob();sndStart();tgState('r',FX)}
@@ -827,7 +849,7 @@ function focusFillAll(F,end){const R=[...(F.segs||[])];if(!F.pz)R.push([runS(F),
 function focusFill(t0,t1){if(week!=monday())return 0;const d=todayIdx(),d0=new Date();d0.setHours(0,0,0,0);let n=0;
  for(let i=0;i<64;i++){const s0=d0.getTime()+(480+15*i)*6e4,s1=s0+9e5,ov=Math.min(t1,s1)-Math.max(t0,s0);if(ov>0&&!data.s[d+'-'+i]){data.s[d+'-'+i]=[FX.cat,FX.task.slice(0,40)];n++}}
  if(n)save();return n}
-function focusEnd(timeUp){if(!FX)return;if(FX.yt){const w=$('#ytp');if(w)w.remove()}nLast=Date.now();if(!timeUp)pushDrop('focus:'+FX.t0);if(PR.fx&&PR.fx.t0==FX.t0){PR.fx=null;savePR()}const fend=FX.pz?Date.now():Math.min(Date.now(),fEnd(FX)),fmsg=fxMsg(FX,fend,true);if(!timeUp){fxCopy(fmsg);tgState('f',FX,fend)}else{copyText(fmsg).then(ok=>{if(ok===false)throw 0;toast('Copied: '+fmsg.slice(0,40)+'…')}).catch(()=>{fxPend=fmsg})}const n=focusFillAll(FX,fend),F=FX;FX=null;localStorage.removeItem('wtt:focus');
+function focusEnd(timeUp){if(!FX)return;if(FX.yt){const w=$('#ytp');if(w)w.remove()}nLast=Date.now();if(!timeUp)pushDrop('focus:'+FX.t0);if(PR.fx&&PR.fx.t0==FX.t0){PR.fx=null;savePR()}const fend=FX.pz?Date.now():Math.min(Date.now(),fEnd(FX)),fmsg=fxMsg(FX,fend,true);tgFinished(FX,fend);if(!timeUp){fxCopy(fmsg);tgState('f',FX,fend)}else{copyText(fmsg).then(ok=>{if(ok===false)throw 0;toast('Copied: '+fmsg.slice(0,40)+'…')}).catch(()=>{fxPend=fmsg})}const n=focusFillAll(FX,fend),F=FX;FX=null;localStorage.removeItem('wtt:focus');
  sndStop();const o=$('#focus');if(o)o.classList.remove('open');
  if(timeUp)alarmOn();
  FX_LAST=F;render();
@@ -895,7 +917,7 @@ async function loadWeek(){data=ls('w2:'+week)||{s:{},p:{}};base[week]=clone(data
 async function boot(){
  if(sb&&user){
   const{data:r}=await sb.from('settings').select('cats').maybeSingle();if(ls('cd')&&ls('catok')&&r)saveCats();else if(r&&Array.isArray(r.cats)&&r.cats.length){cats=r.cats;ls('cats',cats);localStorage.removeItem('wtt:cd')}else saveCats();ls('catok',1);
-  loadCtr();loadPtpl();loadPR();
+  loadCtr();loadPtpl();loadPR();setTimeout(tgToday,4000);
   if(ls('uid')!=user.id){ // first time this device meets this account: upload what is stored locally (adds only)
    const q=ls('q')||{};
    for(let n=0;n<localStorage.length;n++){const k=localStorage.key(n);if(!k.startsWith('wtt:w2:'))continue;const w=k.slice(7),d=JSON.parse(localStorage[k]);
