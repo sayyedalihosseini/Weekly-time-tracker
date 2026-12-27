@@ -694,7 +694,7 @@ function autoFill(){const A=af();if(!A.on||week!=monday()||!cats[A.cat]||cats[A.
   for(let i=0;i<64;i++){const s0=480+15*i,s1=s0+15,te=d0.getTime()+s1*6e4;if(s0<a||s1>b||te>now||te<=from)continue;const k=d+'-'+i;if(!data.s[k]){data.s[k]=[A.cat,LAT(A.note||'')];ch=1}}}
  ls('aflast',now);if(ch){save();renderSoft()}}
 // ---- gentle nudges: soft chime when no focus is running, and when a focus is paused ----
-const NUD=()=>({idle:true,pause:true,idleMin:5,pauseMin:3,...(PR.nud||{})});
+const NUD=()=>({idle:true,pause:true,...(PR.nud||{}),idleS:15,pauseS:12});
 let nLast=Date.now();
 function chime(kind){try{const A=SND.ctx||(SND.ctx=new (window.AudioContext||window.webkitAudioContext)());if(A.state!='running')A.resume();
  const t=A.currentTime,notes=kind=='pause'?[[392,0]]:[[523.25,0],[659.25,.18]];
@@ -702,11 +702,11 @@ function chime(kind){try{const A=SND.ctx||(SND.ctx=new (window.AudioContext||win
 const quietUntil=()=>+(ls('nquiet')||0);
 function nudgeTick(){const N=NUD(),now=Date.now();if(document.hidden||ALM){nLast=now;return}
  let kind=null,gap=0;
- if(FX&&FX.pz&&N.pause){kind='pause';gap=N.pauseMin}
- else if(!FX&&N.idle&&now>quietUntil()){kind='idle';gap=N.idleMin}
+ if(FX&&FX.pz&&N.pause){kind='pause';gap=N.pauseS}
+ else if(!FX&&N.idle&&now>quietUntil()){kind='idle';gap=N.idleS}
  if(!kind){nLast=now;return}
- if(now-nLast>=gap*6e4){nLast=now;chime(kind)}}
-setInterval(nudgeTick,15000);
+ if(now-nLast>=gap*1e3-500){nLast=now;chime(kind)}}
+setInterval(nudgeTick,1000);
 function quietBtn(){const N=NUD();if(!N.idle||FX)return'';const q=quietUntil();
  return q>Date.now()?`<button class="pill nqb" data-act="nquiet" data-v="0">🔕 Quiet until ${hmT(q)} · undo</button>`:`<button class="pill nqb" data-act="nquiet" data-v="1">🔕 Quiet for 1 h</button>`}
 const vAutoSet=()=>{const A=af(),E=ev();return `<div class="card"><h3>🔁 Auto-fill fixed hours</h3><p class="mut" style="margin:0 0 10px">Fills empty slots by itself as the time passes, for example your lab hours. It never overwrites what you logged, and a slot you clear stays empty.</p>
@@ -716,8 +716,8 @@ const vAutoSet=()=>{const A=af(),E=ev();return `<div class="card"><h3>🔁 Auto-
 <label class="ptl">Category</label><select data-af="cat" style="margin-top:6px">${cats.map((c,i)=>c.x?'':`<option value="${i}" ${i==A.cat?'selected':''}>${esc(c.n)}</option>`).join('')}</select>
 <label class="ptl">Note (optional)</label><input type="text" data-af="note" maxlength="40" value="${esc(A.note)}" placeholder="e.g. LAB"></div></div>
 <div class="card"><h3>🔔 Gentle nudges</h3><p class="mut" style="margin:0 0 10px">Soft chimes while the app is open. Not alarms.</p>
-<div class="row" style="padding:6px 0;gap:8px"><span class="grow">No focus running <small class="mut">(every ${NUD().idleMin} min)</small></span><div class="seg" style="margin:0"><button data-act="nset" data-k="idle" data-v="1" class="${NUD().idle?'on':''}">On</button><button data-act="nset" data-k="idle" data-v="0" class="${NUD().idle?'':'on'}">Off</button></div></div>
-<div class="row" style="padding:6px 0;gap:8px"><span class="grow">Focus paused <small class="mut">(every ${NUD().pauseMin} min)</small></span><div class="seg" style="margin:0"><button data-act="nset" data-k="pause" data-v="1" class="${NUD().pause?'on':''}">On</button><button data-act="nset" data-k="pause" data-v="0" class="${NUD().pause?'':'on'}">Off</button></div></div>
+<div class="row" style="padding:6px 0;gap:8px"><span class="grow">No focus running <small class="mut">(every ${NUD().idleS} s)</small></span><div class="seg" style="margin:0"><button data-act="nset" data-k="idle" data-v="1" class="${NUD().idle?'on':''}">On</button><button data-act="nset" data-k="idle" data-v="0" class="${NUD().idle?'':'on'}">Off</button></div></div>
+<div class="row" style="padding:6px 0;gap:8px"><span class="grow">Focus paused <small class="mut">(every ${NUD().pauseS} s)</small></span><div class="seg" style="margin:0"><button data-act="nset" data-k="pause" data-v="1" class="${NUD().pause?'on':''}">On</button><button data-act="nset" data-k="pause" data-v="0" class="${NUD().pause?'':'on'}">Off</button></div></div>
 <button class="btn g" data-act="ntest" style="margin-top:8px">Play both</button></div>
 <div class="card"><h3>🎯 Evening focus</h3><p class="mut" style="margin:0 0 10px">After this time, the first time you open the app it asks for your next focus block.</p>
 <div class="seg"><button data-act="evon" data-v="1" class="${E.on?'on':''}">On</button><button data-act="evon" data-v="0" class="${E.on?'':'on'}">Off</button></div>
@@ -782,7 +782,7 @@ function sndStart(fresh){sndStop();if(fresh&&SND.ctx){try{SND.ctx.close()}catch(
    const s=A.createBufferSource();s.buffer=b;s.loop=true;s.loopStart=.05;s.loopEnd=b.duration-.03;s.connect(g);s.start(0,.05);SND.src=s;SND.at=Date.now()}).catch(()=>{SND.tb=null})}}catch(e){}}
 function focusOverlay(){let o=$('#focus');if(!o){o=document.createElement('div');o.id='focus';document.body.appendChild(o)}
  o.innerHTML=`<div class="fxin"><p class="mut" style="margin:0">${FX.pz?'⏸ Paused · ':'Focus · '}${FX.dur?FX.dur+' min':'open timer'}</p><h2 class="fxt">${esc(FX.task)}</h2><div class="fxc">--:--</div><div class="bar fxb"><span></span></div>
-<div class="seg fxs">${[['off','🔇 Off'],['tick','⏱️ Tick'],['noise','🌊 Noise']].map(([k,l])=>`<button data-act="fsnd" data-v="${k}" class="${sndMode()==k?'on':''}">${l}</button>`).join('')}</div>${FX.pz&&NUD().pause?`<p class="mut" style="margin:0 0 10px">A soft chime every ${NUD().pauseMin} min reminds you to come back.</p>`:''}<div class="fxa"><button class="btn" data-act="fpause">${FX.pz?'▶ Resume':'⏸ Pause'}</button><button class="btn g" data-act="fstop">■ Finish now</button><button class="btn g" data-act="fhide">Hide</button><button class="btn g" data-act="fcancel">Cancel</button></div></div>`;o.classList.add('open');focusTick();if(!SND.node&&!FX.pz)sndStart()}
+<div class="seg fxs">${[['off','🔇 Off'],['tick','⏱️ Tick'],['noise','🌊 Noise']].map(([k,l])=>`<button data-act="fsnd" data-v="${k}" class="${sndMode()==k?'on':''}">${l}</button>`).join('')}</div>${FX.pz&&NUD().pause?`<p class="mut" style="margin:0 0 10px">A soft chime every ${NUD().pauseS} s reminds you to come back.</p>`:''}<div class="fxa"><button class="btn" data-act="fpause">${FX.pz?'▶ Resume':'⏸ Pause'}</button><button class="btn g" data-act="fstop">■ Finish now</button><button class="btn g" data-act="fhide">Hide</button><button class="btn g" data-act="fcancel">Cancel</button></div></div>`;o.classList.add('open');focusTick();if(!SND.node&&!FX.pz)sndStart()}
 function focusTick(){if(!FX)return;const act=fAct(FX,Date.now()),left=FX.dur?FX.dur*6e4-act:Infinity,up=!FX.dur;
  const c=$('#focus .fxc');if(c){const s=up?Math.floor(act/1e3):Math.max(0,Math.ceil(left/1e3));if(s>=3600&&up){c.textContent=Math.floor(s/3600)+':'+String(Math.floor(s/60)%60).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}else c.textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');$('#focus .fxb span').style.width=up?((act/9e5)%1*100)+'%':Math.min(100,(1-left/(FX.dur*6e4))*100)+'%'}
  const pill=$('.fxpill');if(pill){pill.textContent=(FX.pz?'⏸ ':'🎯 ')+(up?Math.floor(act/6e4)+' min so far':Math.max(0,Math.ceil(left/6e4))+' min left')}
