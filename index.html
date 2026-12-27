@@ -701,18 +701,22 @@ function autoFill(){const A=af();if(!A.on||week!=monday()||!cats[A.cat]||cats[A.
   for(let i=0;i<64;i++){const s0=480+15*i,s1=s0+15,te=d0.getTime()+s1*6e4;if(s0<a||s1>b||te>now||te<=from)continue;const k=d+'-'+i;if(!data.s[k]){data.s[k]=[A.cat,LAT(A.note||'')];ch=1}}}
  ls('aflast',now);if(ch){save();renderSoft()}}
 // ---- gentle nudges: soft chime when no focus is running, and when a focus is paused ----
-const NUD=()=>({idle:true,pause:true,...(PR.nud||{}),idleS:15,pauseS:12});
+const NUD=()=>({idle:true,pause:true,...(PR.nud||{}),idleS:60,pauseS:60});
 let nLast=Date.now();
 function chime(kind){try{const A=SND.ctx||(SND.ctx=new (window.AudioContext||window.webkitAudioContext)());if(A.state!='running')A.resume();
  const t=A.currentTime,notes=kind=='pause'?[[392,0]]:[[523.25,0],[659.25,.18]];
  notes.forEach(([f,d])=>{const o=A.createOscillator(),g=A.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(.05,t+d+.03);g.gain.exponentialRampToValueAtTime(.0001,t+d+1.4);o.connect(g).connect(A.destination);o.start(t+d);o.stop(t+d+1.5)})}catch(e){}}
 const quietUntil=()=>+(ls('nquiet')||0);
-function nudgeTick(){const N=NUD(),now=Date.now();if(document.hidden||ALM){nLast=now;return}
+const NTXT={idle:['⏳ No flow running','Pick one small thing and start a flow.'],pause:['⏸ Flow paused','Go back and finish: '+'']};
+async function nudgeNote(kind){try{if(!('Notification'in window)||Notification.permission!='granted'){chime(kind);return}
+ const r=await navigator.serviceWorker.ready,t=NTXT[kind];
+ await r.showNotification(t[0],{body:kind=='pause'&&FX?'Go back and finish: '+(FX.task||'your flow'):t[1],tag:'nudge-'+kind,renotify:true,icon:'icon-192.png',badge:'icon-192.png',data:{url:'./'}})}catch(e){chime(kind)}}
+function nudgeTick(){const N=NUD(),now=Date.now();if(ALM){nLast=now;return}
  let kind=null,gap=0;
  if(FX&&FX.pz&&N.pause){kind='pause';gap=N.pauseS}
  else if(!FX&&N.idle&&now>quietUntil()){kind='idle';gap=N.idleS}
  if(!kind){nLast=now;return}
- if(now-nLast>=gap*1e3-500){nLast=now;chime(kind)}}
+ if(now-nLast>=gap*1e3-500){nLast=now;nudgeNote(kind)}}
 setInterval(nudgeTick,1000);
 function quietBtn(){const N=NUD();if(!N.idle||FX)return'';const q=quietUntil();
  return q>Date.now()?`<button class="pill nqb" data-act="nquiet" data-v="0">🔕 Quiet until ${hmT(q)} · undo</button>`:`<button class="pill nqb" data-act="nquiet" data-v="1">🔕 Quiet for 1 h</button>`}
@@ -722,7 +726,7 @@ const vAutoSet=()=>{const A=af(),E=ev();return `<div class="card"><h3>🔁 Auto-
 <div class="aft"><label>From<input type="time" step="900" min="08:00" max="24:00" data-af="from" value="${A.from}"></label><label>To<input type="time" step="900" min="08:00" max="23:59" data-af="to" value="${A.to}"></label></div>
 <label class="ptl">Category</label><select data-af="cat" style="margin-top:6px">${cats.map((c,i)=>c.x?'':`<option value="${i}" ${i==A.cat?'selected':''}>${esc(c.n)}</option>`).join('')}</select>
 <label class="ptl">Note (optional)</label><input type="text" data-af="note" maxlength="40" value="${esc(A.note)}" placeholder="e.g. LAB"></div></div>
-<div class="card"><h3>🔔 Gentle nudges</h3><p class="mut" style="margin:0 0 10px">Soft chimes while the app is open. Not alarms.</p>
+<div class="card"><h3>🔔 Gentle nudges</h3><p class="mut" style="margin:0 0 10px">Notifications while the app is open (a soft chime if notifications are off).</p>
 <div class="row" style="padding:6px 0;gap:8px"><span class="grow">No focus running <small class="mut">(every ${NUD().idleS} s)</small></span><div class="seg" style="margin:0"><button data-act="nset" data-k="idle" data-v="1" class="${NUD().idle?'on':''}">On</button><button data-act="nset" data-k="idle" data-v="0" class="${NUD().idle?'':'on'}">Off</button></div></div>
 <div class="row" style="padding:6px 0;gap:8px"><span class="grow">Focus paused <small class="mut">(every ${NUD().pauseS} s)</small></span><div class="seg" style="margin:0"><button data-act="nset" data-k="pause" data-v="1" class="${NUD().pause?'on':''}">On</button><button data-act="nset" data-k="pause" data-v="0" class="${NUD().pause?'':'on'}">Off</button></div></div>
 <button class="btn g" data-act="ntest" style="margin-top:8px">Play both</button></div>
