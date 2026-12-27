@@ -314,9 +314,10 @@ body.noxp .set>input[data-f="xp"],body.noxp .set.mut>span:nth-child(3){visibilit
 .nqb{display:block;margin:10px auto 0;padding:8px 14px;font-size:13px}
 #ytp{position:fixed;z-index:61;left:50%;transform:translateX(-50%);bottom:24px;width:min(420px,calc(100vw - 32px));aspect-ratio:16/9;border-radius:14px;overflow:hidden;box-shadow:0 8px 30px #0006}
 #ytp iframe{width:100%;height:100%;border:0}
+#ytp.hid{width:2px!important;height:2px;aspect-ratio:auto;opacity:.01;pointer-events:none;box-shadow:none;bottom:0;left:0;transform:none}
 #ytp.mini{z-index:40;left:auto;right:16px;bottom:96px;transform:none;width:200px}
 .fxph{font-weight:700;margin:-8px 0 10px;color:var(--ac)}.fxyt{margin:0 0 12px}.fxyt .btn{margin:0;padding:12px}
-#focus.yt .fxin{padding-bottom:min(260px,40vh)}
+body:has(#ytp:not(.hid):not(.mini)) #focus.yt .fxin{padding-bottom:min(260px,40vh)}
 .fxtip{display:none;flex-direction:column;gap:4px;text-align:left;background:var(--sf);border-radius:16px;padding:12px 14px;margin:0 0 12px;font-size:14px}.fxtip b{margin-bottom:2px}
 </style>
 </head>
@@ -796,7 +797,7 @@ function ytEnsure(){let w=$('#ytp');if(!FX||!FX.yt){if(w)w.remove();return}
  if(!w){w=document.createElement('div');w.id='ytp';document.body.appendChild(w);
   const at=YT.off+ytPos(FX);
   w.innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${YT.id}?start=${at}&autoplay=${FX.pz?0:1}&playsinline=1&enablejsapi=1&rel=0&modestbranding=1" allow="autoplay; encrypted-media" title="Study with Dr. Sung"></iframe>`}
- w.classList.toggle('mini',!($('#focus')&&$('#focus').classList.contains('open')))}
+ w.classList.toggle('mini',!($('#focus')&&$('#focus').classList.contains('open')));w.classList.toggle('hid',!ls('ytshow'))}
 function ytJump(k){if(!FX||!FX.yt)return;const pos=ytPos(FX);let i=0;YT.ph.forEach((x,j)=>{if(pos>=x[0])i=j});
  let t=k=='next'?(YT.ph[i+1]?YT.ph[i+1][0]:YT.end-YT.off):k=='prev'?(pos-YT.ph[i][0]<20&&i>0?YT.ph[i-1][0]:YT.ph[i][0]):YT.ph[i][0];
  if(k=='next'&&!YT.ph[i+1]){focusEnd(false);return}
@@ -806,7 +807,7 @@ function ytStart(){FX={t0:Date.now(),dur:0,yo:0,task:'STUDY WITH DR. SUNG',cat:+
  fxBegin();closeSheet();render();focusOverlay()}
 function focusOverlay(){let o=$('#focus');if(!o){o=document.createElement('div');o.id='focus';document.body.appendChild(o)}
  o.innerHTML=`<div class="fxin"><p class="mut" style="margin:0">${FX.pz?'⏸ Paused · ':'Focus · '}${FX.yt?'Dr. Sung · 3 × 50 min':FX.dur?FX.dur+' min':'open timer'}</p><h2 class="fxt">${esc(FX.task)}</h2><div class="fxc">--:--</div><div class="bar fxb"><span></span></div>
-${FX.yt?'<div class="fxtip"><b>☕ Break: how to do it</b>'+YTIPS.map(t=>'<span>'+t+'</span>').join('')+'</div><p class="fxph"></p><div class="two fxyt"><button class="btn g" data-act="ytj" data-k="prev">⏮ Restart part</button><button class="btn g" data-act="ytj" data-k="next">⏭ Next part</button></div>':''}<div class="seg fxs" ${FX.yt?'style="display:none"':''}>${[['off','🔇 Off'],['tick','⏱️ Tick'],['noise','🌊 Noise']].map(([k,l])=>`<button data-act="fsnd" data-v="${k}" class="${sndMode()==k?'on':''}">${l}</button>`).join('')}</div>${FX.pz&&NUD().pause?`<p class="mut" style="margin:0 0 10px">A soft chime every ${NUD().pauseS} s reminds you to come back.</p>`:''}<div class="fxa"><button class="btn" data-act="fpause">${FX.pz?'▶ Resume':'⏸ Pause'}</button><button class="btn g" data-act="fstop">■ Finish now</button><button class="btn g" data-act="fhide">Hide</button><button class="btn g" data-act="fcancel">Cancel</button></div></div>`;o.classList.add('open');o.classList.toggle('yt',!!FX.yt);focusTick();ytEnsure();if(!SND.node&&!FX.pz&&!FX.yt)sndStart()}
+${FX.yt?'<div class="fxtip"><b>☕ Break: how to do it</b>'+YTIPS.map(t=>'<span>'+t+'</span>').join('')+'</div><p class="fxph"></p><div class="two fxyt"><button class="btn g" data-act="ytj" data-k="prev">⏮ Restart part</button><button class="btn g" data-act="ytj" data-k="next">⏭ Next part</button></div><button class="pill nqb" data-act="ytv">'+(ls('ytshow')?'🙈 Hide video':'📺 Show video')+'</button>':''}<div class="seg fxs" ${FX.yt?'style="display:none"':''}>${[['off','🔇 Off'],['tick','⏱️ Tick'],['noise','🌊 Noise']].map(([k,l])=>`<button data-act="fsnd" data-v="${k}" class="${sndMode()==k?'on':''}">${l}</button>`).join('')}</div>${FX.pz&&NUD().pause?`<p class="mut" style="margin:0 0 10px">A soft chime every ${NUD().pauseS} s reminds you to come back.</p>`:''}<div class="fxa"><button class="btn" data-act="fpause">${FX.pz?'▶ Resume':'⏸ Pause'}</button><button class="btn g" data-act="fstop">■ Finish now</button><button class="btn g" data-act="fhide">Hide</button><button class="btn g" data-act="fcancel">Cancel</button></div></div>`;o.classList.add('open');o.classList.toggle('yt',!!FX.yt);focusTick();ytEnsure();if(!SND.node&&!FX.pz&&!FX.yt)sndStart()}
 function focusTick(){if(!FX)return;if(FX.yt){const pos=ytPos(FX);if(pos>=YT.end-YT.off&&!FX.pz){focusEnd(true);return}const P=ytPhase(pos),e=$('.fxph');const tip=$('.fxtip');if(tip)tip.style.display=P.work?'none':'flex';if(e)e.textContent=P.name+' · total '+Math.floor(fAct(FX,Date.now())/6e4)+' min focused';
  const c=$('#focus .fxc'),L=Math.max(0,P.left);if(c)c.textContent=String(Math.floor(L/60)).padStart(2,'0')+':'+String(L%60).padStart(2,'0');
  const bs=$('#focus .fxb span');if(bs){const i=YT.ph.findIndex(x=>x[1]==P.name),len=(YT.ph[i+1]?YT.ph[i+1][0]:YT.end-YT.off)-YT.ph[i][0];bs.style.width=Math.min(100,(1-L/len)*100)+'%'}
@@ -1337,6 +1338,7 @@ document.addEventListener('click',async e=>{
  else if(a=='fdur'){FS.dur=+b.dataset.m;document.querySelectorAll('[data-act=fdur]').forEach(x=>x.classList.toggle('on',x===b))}
  else if(a=='fsung')ytStart()
  else if(a=='ytj')ytJump(b.dataset.k)
+ else if(a=='ytv'){ls('ytshow')?localStorage.removeItem('wtt:ytshow'):ls('ytshow',1);ytEnsure();b.textContent=ls('ytshow')?'🙈 Hide video':'📺 Show video'}
  else if(a=='fsame'){const L=ls('flast');if(L&&L.task){FX={t0:Date.now(),dur:L.dur,task:L.task,cat:L.cat,ref:L.ref||null};fxBegin();closeSheet();render();focusOverlay()}}
  else if(a=='fgo')focusStart()
  else if(a=='fpause'){focusPause();nLast=Date.now()}
