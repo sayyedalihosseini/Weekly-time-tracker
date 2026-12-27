@@ -317,6 +317,7 @@ body.noxp .set>input[data-f="xp"],body.noxp .set.mut>span:nth-child(3){visibilit
 #ytp.mini{z-index:40;left:auto;right:16px;bottom:96px;transform:none;width:200px}
 .fxph{font-weight:700;margin:-8px 0 10px;color:var(--ac)}.fxyt{margin:0 0 12px}.fxyt .btn{margin:0;padding:12px}
 #focus.yt .fxin{padding-bottom:min(260px,40vh)}
+.fxtip{display:none;flex-direction:column;gap:4px;text-align:left;background:var(--sf);border-radius:16px;padding:12px 14px;margin:0 0 12px;font-size:14px}.fxtip b{margin-bottom:2px}
 </style>
 </head>
 <body>
@@ -788,6 +789,7 @@ function sndStart(fresh){sndStop();if(fresh&&SND.ctx){try{SND.ctx.close()}catch(
 // ---- Study with Dr. Sung: YouTube study session, starts at Pomodoro 1 (skips the intro) ----
 const YT={id:'74cOUSKXMz0',off:67,end:10196,ph:[[0,'🎯 Pomodoro 1',1],[3000,'☕ Break 1',0],[3600,'🎯 Pomodoro 2',1],[6600,'☕ Break 2',0],[7198,'🎯 Pomodoro 3',1]]};
 const ytPhase=sec=>{let p=YT.ph[0];YT.ph.forEach(x=>{if(sec>=x[0])p=x});const nx=YT.ph.find(x=>x[0]>sec);return{name:p[1],work:p[2],left:(nx?nx[0]:YT.end-YT.off)-sec}};
+const YTIPS=['1. Stand up and step away from the desk.','2. Eyes off screens: look far away, out of a window if you can.','3. Drink water. Move for 1–2 minutes: stretch or walk.','4. No phone, no messages, no feeds.','5. Last 2 minutes: sit back down and say what you will do first in the next pomodoro.'];
 const ytPos=F=>Math.floor(fAct(F,Date.now())/1e3)+(F.yo||0);
 function ytCmd(f,a){const i=$('#ytp iframe');if(i)try{i.contentWindow.postMessage(JSON.stringify({event:'command',func:f,args:a||[]}),'*')}catch(e){}}
 function ytEnsure(){let w=$('#ytp');if(!FX||!FX.yt){if(w)w.remove();return}
@@ -804,8 +806,8 @@ function ytStart(){FX={t0:Date.now(),dur:0,yo:0,task:'STUDY WITH DR. SUNG',cat:+
  fxBegin();closeSheet();render();focusOverlay()}
 function focusOverlay(){let o=$('#focus');if(!o){o=document.createElement('div');o.id='focus';document.body.appendChild(o)}
  o.innerHTML=`<div class="fxin"><p class="mut" style="margin:0">${FX.pz?'⏸ Paused · ':'Focus · '}${FX.yt?'Dr. Sung · 3 × 50 min':FX.dur?FX.dur+' min':'open timer'}</p><h2 class="fxt">${esc(FX.task)}</h2><div class="fxc">--:--</div><div class="bar fxb"><span></span></div>
-${FX.yt?'<p class="fxph"></p><div class="two fxyt"><button class="btn g" data-act="ytj" data-k="prev">⏮ Restart part</button><button class="btn g" data-act="ytj" data-k="next">⏭ Next part</button></div>':''}<div class="seg fxs" ${FX.yt?'style="display:none"':''}>${[['off','🔇 Off'],['tick','⏱️ Tick'],['noise','🌊 Noise']].map(([k,l])=>`<button data-act="fsnd" data-v="${k}" class="${sndMode()==k?'on':''}">${l}</button>`).join('')}</div>${FX.pz&&NUD().pause?`<p class="mut" style="margin:0 0 10px">A soft chime every ${NUD().pauseS} s reminds you to come back.</p>`:''}<div class="fxa"><button class="btn" data-act="fpause">${FX.pz?'▶ Resume':'⏸ Pause'}</button><button class="btn g" data-act="fstop">■ Finish now</button><button class="btn g" data-act="fhide">Hide</button><button class="btn g" data-act="fcancel">Cancel</button></div></div>`;o.classList.add('open');o.classList.toggle('yt',!!FX.yt);focusTick();ytEnsure();if(!SND.node&&!FX.pz&&!FX.yt)sndStart()}
-function focusTick(){if(!FX)return;if(FX.yt){const pos=ytPos(FX);if(pos>=YT.end-YT.off&&!FX.pz){focusEnd(true);return}const P=ytPhase(pos),e=$('.fxph');if(e)e.textContent=P.name+' · total '+Math.floor(fAct(FX,Date.now())/6e4)+' min focused';
+${FX.yt?'<div class="fxtip"><b>☕ Break: how to do it</b>'+YTIPS.map(t=>'<span>'+t+'</span>').join('')+'</div><p class="fxph"></p><div class="two fxyt"><button class="btn g" data-act="ytj" data-k="prev">⏮ Restart part</button><button class="btn g" data-act="ytj" data-k="next">⏭ Next part</button></div>':''}<div class="seg fxs" ${FX.yt?'style="display:none"':''}>${[['off','🔇 Off'],['tick','⏱️ Tick'],['noise','🌊 Noise']].map(([k,l])=>`<button data-act="fsnd" data-v="${k}" class="${sndMode()==k?'on':''}">${l}</button>`).join('')}</div>${FX.pz&&NUD().pause?`<p class="mut" style="margin:0 0 10px">A soft chime every ${NUD().pauseS} s reminds you to come back.</p>`:''}<div class="fxa"><button class="btn" data-act="fpause">${FX.pz?'▶ Resume':'⏸ Pause'}</button><button class="btn g" data-act="fstop">■ Finish now</button><button class="btn g" data-act="fhide">Hide</button><button class="btn g" data-act="fcancel">Cancel</button></div></div>`;o.classList.add('open');o.classList.toggle('yt',!!FX.yt);focusTick();ytEnsure();if(!SND.node&&!FX.pz&&!FX.yt)sndStart()}
+function focusTick(){if(!FX)return;if(FX.yt){const pos=ytPos(FX);if(pos>=YT.end-YT.off&&!FX.pz){focusEnd(true);return}const P=ytPhase(pos),e=$('.fxph');const tip=$('.fxtip');if(tip)tip.style.display=P.work?'none':'flex';if(e)e.textContent=P.name+' · total '+Math.floor(fAct(FX,Date.now())/6e4)+' min focused';
  const c=$('#focus .fxc'),L=Math.max(0,P.left);if(c)c.textContent=String(Math.floor(L/60)).padStart(2,'0')+':'+String(L%60).padStart(2,'0');
  const bs=$('#focus .fxb span');if(bs){const i=YT.ph.findIndex(x=>x[1]==P.name),len=(YT.ph[i+1]?YT.ph[i+1][0]:YT.end-YT.off)-YT.ph[i][0];bs.style.width=Math.min(100,(1-L/len)*100)+'%'}
  const pill=$('.fxpill');if(pill)pill.textContent=(FX.pz?'⏸ ':'')+P.name+' · '+Math.ceil(L/60)+' min';return}const act=fAct(FX,Date.now()),left=FX.dur?FX.dur*6e4-act:Infinity,up=!FX.dur;
