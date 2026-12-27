@@ -709,6 +709,7 @@ function chime(kind){try{const A=SND.ctx||(SND.ctx=new (window.AudioContext||win
 const quietUntil=()=>+(ls('nquiet')||0);
 const NTXT={idle:['⏳ No flow running','Pick one small thing and start a flow.'],pause:['⏸ Flow paused','Go back and finish: '+'']};
 async function nudgeNote(kind){try{if(!('Notification'in window)||Notification.permission!='granted'){chime(kind);return}
+ if(kind=='pause')return; // the server sends paused reminders, also when the app is closed
  const r=await navigator.serviceWorker.ready,t=NTXT[kind];
  await r.showNotification(t[0],{body:kind=='pause'&&FX?'Go back and finish: '+(FX.task||'your flow'):t[1],tag:'nudge-'+kind,renotify:true,icon:'icon-192.png',badge:'icon-192.png',data:{url:'./'}})}catch(e){chime(kind)}}
 function nudgeTick(){const N=NUD(),now=Date.now();if(ALM){nLast=now;return}
