@@ -798,7 +798,9 @@ function tgPlan(d){const say=ok=>toast(ok?(d==tgDay().day?'Plan updated in Teleg
  return tgQ(async()=>{const o=PR.tgp&&PR.tgp.day==d?PR.tgp.id:null,r=await tgCall({text:`📅 ${fmtDate(d)}\n\n📋 PLAN\n${planOf(d)}`,del:o});if(r.id){ok=true;PR.tgp={day:d,id:r.id};savePR()}}).then(()=>say(ok))}
 async function tgState(k,F,end){const T=tg();if(!T.on||!T.chat||!(sb&&user))return;const id0=F.t0;
  if(k=='s'&&!tgDay().aid)await tgDayLog();
- return tgQ(async()=>{const D=tgDay(),r=await tgCall({text:tgMsg(k,F,end),del:D.bid||null});if(!r.id)return;
+ return tgQ(async()=>{const D=tgDay(),text=tgMsg(k,F,end);let r=null; // one status message per day, edited in place
+  if(D.bid){r=await tgCall({edit:D.bid,text});if(!r.ok&&!/not found|can't be edited|invalid/i.test(r.error||''))return}
+  if(!r||!r.ok)r=await tgCall({text,del:D.bid||null});if(!r.id)return;
   D.bid=r.id;PR.tgd=D;savePR();
   if(FX&&FX.t0==id0&&!FX.pz&&FX.dur&&(k=='s'||k=='r'))sb.from('push_jobs').update({tg_del:r.id}).eq('user_id',user.id).eq('key','focus:'+FX.t0).then(()=>{})})}
 function tgFinished(F,end){const D=tgDay();D.done.push({t:F.task,m:fMin(F,end),a:hmT(F.t0),b:hmT(end)});PR.tgd=D;savePR();tgDayLog()}
