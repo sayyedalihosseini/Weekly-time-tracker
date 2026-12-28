@@ -779,16 +779,23 @@ function tgSeed(){if(week!=monday())return[];const d=todayIdx(),o=[];let c=null;
  if(c)o.push(c);return o.map(x=>({t:x.t,m:(x.e-x.s)*15,a:tm(x.s),b:tm(x.e)}))}
 function tgToday(){const T=tg();if(!T.on||!T.chat||!(sb&&user))return;const t=tday();if(ls('tgseed')===t)return;ls('tgseed',t);
  const D=tgDay();if(D.aid)return;if(!D.done.length)D.done=tgSeed();PR.tgd=D;savePR();tgDayLog()}
-function tgDayText(D){const ti=todayIdx(),pt=week==monday()?planText(data.p[ti]||''):'';
+// plan of any date, no matter which week is open on screen
+function planOf(d){const x=new Date(d+'T12:00'),i=(x.getDay()+6)%7,w=addDays(d,-i),dd=w==week?data:(ls('w2:'+w)||{p:{}});return planText((dd.p||{})[i]||'')}
+function tgDayText(D){const pt=planOf(D.day);
  const dn=D.done.length?D.done.map(x=>`✅ ${x.t} · ${x.m} min (${x.a}–${x.b})`).join('\n')+`\nΣ ${D.done.reduce((a,x)=>a+x.m,0)} min focused`:'No finished flows yet.';
  return `📅 ${fmtDate(D.day)}\n\n📋 PLAN\n${pt||"Ali didn't write a plan today."}\n\n— — —\n🏁 FINISHED FLOWS\n${dn}`}
 async function tgCall(body){const{data:r,error}=await sb.functions.invoke('tg',{body});if(error)throw error;return r||{}}
 let tgBusy=Promise.resolve();
 const tgQ=fn=>tgBusy=tgBusy.then(fn).catch(()=>{});
-function tgDayLog(){const T=tg();if(!T.on||!T.chat||!(sb&&user))return Promise.resolve();
+// one message per day: edit it; send a new one only if it does not exist (any more). Resolves true when Telegram has it
+function tgDayLog(){const T=tg();if(!T.on||!T.chat||!(sb&&user))return Promise.resolve(false);let ok=false;
  return tgQ(async()=>{const D=tgDay(),text=tgDayText(D);
-  if(D.aid){const r=await tgCall({edit:D.aid,text});if(r.ok)return}
-  const r=await tgCall({text});if(r.id){D.aid=r.id;PR.tgd=D;savePR()}})}
+  if(D.aid){const r=await tgCall({edit:D.aid,text});if(r.ok){ok=true;return}if(!/not found|can't be edited|invalid/i.test(r.error||''))return}
+  const pre=PR.tgp&&PR.tgp.day==D.day?PR.tgp.id:null,r=await tgCall({text,del:D.aid||pre});if(r.id){ok=true;D.aid=r.id;PR.tgd=D;if(pre)delete PR.tgp;savePR()}}).then(()=>ok)}
+// Send button: today's plan goes into the day log; a plan for another day is one separate message, replaced on resend and removed when that day's log starts
+function tgPlan(d){const say=ok=>toast(ok?(d==tgDay().day?'Plan updated in Telegram':'Sent to Telegram'):'Telegram did not answer, try again');
+ if(d==tgDay().day)return tgDayLog().then(say);let ok=false;
+ return tgQ(async()=>{const o=PR.tgp&&PR.tgp.day==d?PR.tgp.id:null,r=await tgCall({text:`📅 ${fmtDate(d)}\n\n📋 PLAN\n${planOf(d)}`,del:o});if(r.id){ok=true;PR.tgp={day:d,id:r.id};savePR()}}).then(()=>say(ok))}
 async function tgState(k,F,end){const T=tg();if(!T.on||!T.chat||!(sb&&user))return;const id0=F.t0;
  if(k=='s'&&!tgDay().aid)await tgDayLog();
  return tgQ(async()=>{const D=tgDay(),r=await tgCall({text:tgMsg(k,F,end),del:D.bid||null});if(!r.id)return;
@@ -1381,7 +1388,7 @@ document.addEventListener('click',async e=>{
  else if(a=='pfrom')pickSheet(b.dataset.sec)
  else if(a=='ppick'){pAddTodo(b.dataset.sec,b.dataset.id);render();pickSheet(b.dataset.sec)}
  else if(a=='pimp')impSheet()
- else if(a=='pcopy'){const t=planText(data.p[day]||'');if(!t)return toast('Plan is empty');const m=`📅 ${fmtDate(addDays(week,day))}\n\n`+t;if(!tg().on||!tg().chat){copyText(m).then(()=>toast('Telegram is off, plan copied instead'));return}tgSend(m)}
+ else if(a=='pcopy'){const t=planText(data.p[day]||'');if(!t)return toast('Plan is empty');const m=`📅 ${fmtDate(addDays(week,day))}\n\n`+t;if(!tg().on||!tg().chat){copyText(m).then(()=>toast('Telegram is off, plan copied instead'));return}tgPlan(addDays(week,day))}
  else if(a=='pimpok'){const v=$('#pimpt').value;if(v.trim()){setP(parsePlanText(v));closeSheet();render();toast('Plan imported')}}
  else if(a=='wrc'){const t=weekReport(b.dataset.w);if(t)copyText(t).then(ok=>toast(ok===false?'Copy failed':'Week report copied'))}
  else if(a=='wrt'){wrOpen=!wrOpen;render()}
