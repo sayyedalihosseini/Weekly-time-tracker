@@ -827,7 +827,7 @@ function sndHeal(force){if(!sndWant())return;const A=SND.ctx;
 ['pointerdown','touchend','keydown'].forEach(ev=>document.addEventListener(ev,()=>sndHeal(SND.ctx&&SND.ctx.state=='interrupted'),true));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&sndWant())sndStart(true)});
 setInterval(()=>sndHeal(),2000); // watchdog
-function sndStart(fresh){sndStop();if(fresh&&SND.ctx){try{SND.ctx.close()}catch(e){}SND.ctx=null;SND.tb=null}SND.t0=Date.now();const m=sndMode();if(m=='off'||!FX)return;try{
+function sndStart(fresh){sndStop();if(fresh&&SND.ctx){try{SND.ctx.close()}catch(e){}SND.ctx=null;SND.tb=null}SND.t0=Date.now();const m=sndMode();if(!sndWant())return;try{
  const A=SND.ctx||(SND.ctx=new (window.AudioContext||window.webkitAudioContext)());A.resume();
  if(m=='noise'){const n=A.sampleRate*4,b=A.createBuffer(1,n,A.sampleRate),d=b.getChannelData(0);let l=0;for(let i=0;i<n;i++){l=(l+.02*(Math.random()*2-1))/1.02;d[i]=l*3.5}
   const s=A.createBufferSource(),g=A.createGain();s.buffer=b;s.loop=true;g.gain.value=.12;s.connect(g).connect(A.destination);s.start();SND.node=g;SND.src=s;SND.at=Date.now()}
@@ -884,7 +884,7 @@ function focusFillAll(F,end){const R=[...(F.segs||[])];if(!F.pz)R.push([runS(F),
 function focusFill(t0,t1){if(week!=monday())return 0;const d=todayIdx(),d0=new Date();d0.setHours(0,0,0,0);let n=0;
  for(let i=0;i<64;i++){const s0=d0.getTime()+(480+15*i)*6e4,s1=s0+9e5,ov=Math.min(t1,s1)-Math.max(t0,s0);if(ov>0&&!data.s[d+'-'+i]){data.s[d+'-'+i]=[FX.cat,FX.task.slice(0,40)];n++}}
  if(n)save();return n}
-function focusEnd(timeUp){if(!FX)return;if(FX.yt){const w=$('#ytp');if(w)w.remove()}nLast=Date.now();if(!timeUp)pushDrop('focus:'+FX.t0);if(PR.fx&&PR.fx.t0==FX.t0){PR.fx=null;savePR()}const fend=FX.pz?Date.now():Math.min(Date.now(),fEnd(FX)),fmsg=fxMsg(FX,fend,true);tgFinished(FX,fend);if(!timeUp){fxCopy(fmsg);tgState('f',FX,fend)}else{copyText(fmsg).then(ok=>{if(ok===false)throw 0;toast('Copied: '+fmsg.slice(0,40)+'…')}).catch(()=>{fxPend=fmsg})}const n=focusFillAll(FX,fend),F=FX;FX=null;localStorage.removeItem('wtt:focus');
+function focusEnd(timeUp){if(!FX)return;if(FX.yt){const w=$('#ytp');if(w)w.remove()}nLast=Date.now();if(!timeUp)pushDrop('focus:'+FX.t0);if(PR.fx&&PR.fx.t0==FX.t0){PR.fx=null;savePR()}const fend=FX.pz?Date.now():Math.min(Date.now(),fEnd(FX)),fmsg=fxMsg(FX,fend,true);tgFinished(FX,fend);if(!timeUp){fxCopy(fmsg);tgState('f',FX,fend)}else{copyText(fmsg).then(ok=>{if(ok===false)throw 0;toast('Copied: '+fmsg.slice(0,40)+'…')}).catch(()=>{fxPend=fmsg})}const n=focusFillAll(FX,fend),F=FX;if(F.yt)F.pos=Math.floor(fAct(F,fend)/1e3)+(F.yo||0);FX=null;localStorage.removeItem('wtt:focus');
  sndStop();const o=$('#focus');if(o)o.classList.remove('open');
  if(timeUp)alarmOn();
  FX_LAST=F;render();
@@ -1412,7 +1412,7 @@ document.addEventListener('click',async e=>{
  else if(a=='fcancel'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Discard?';return}tgState('c',FX);sndStop();pushDrop('focus:'+FX.t0);if(PR.fx&&PR.fx.t0==FX.t0){PR.fx=null;savePR()}FX=null;ytEnsure();localStorage.removeItem('wtt:focus');$('#focus').classList.remove('open');render()}
  else if(a=='fdone'){focusMark(+b.dataset.v);closeSheet();render()}
  else if(a=='fcopy')fxCopy(b.dataset.t)
- else if(a=='fcont'){const F=FX_LAST;if(F){FX={t0:Date.now(),dur:F.dur,task:F.task,cat:F.cat,ref:F.ref};fxBegin();closeSheet();render();focusOverlay()}}
+ else if(a=='fcont'){const F=FX_LAST;if(F){FX={t0:Date.now(),dur:F.dur,task:F.task,cat:F.cat,ref:F.ref};if(F.yt){FX.yt=1;FX.yo=F.pos<YT.end-YT.off-60?F.pos:0}fxBegin();if(FX.yt)ytEnsure();closeSheet();render();focusOverlay()}}
  else if(a=='fsnd'){ls('fsnd',b.dataset.v);document.querySelectorAll('[data-act=fsnd]').forEach(x=>x.classList.toggle('on',x===b));sndStart(true)}
  else if(a=='tgon'){PR.tg={...tg(),on:b.dataset.v=='1'};savePR();render()}
  else if(a=='tgfind')tgDetect()
