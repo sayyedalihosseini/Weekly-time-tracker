@@ -766,9 +766,9 @@ ${(()=>{const L=ls('flast');return L&&L.task?`<button class="btn" data-act="fsam
 const hmT=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 const segSum=F=>(F.segs||[]).reduce((a,x)=>a+x[1]-x[0],0),runS=F=>F.s||F.t0;
 const fAct=(F,now)=>segSum(F)+(F.pz?0:Math.max(0,now-runS(F)));
-const fEnd=F=>F.dur&&!F.pz?runS(F)+F.dur*6e4-segSum(F):Infinity,fMin=(F,end)=>Math.max(1,Math.round(fAct(F,end)/6e4));
+const fEnd=F=>F.yt&&!F.pz?runS(F)+(YT.end-YT.off-(F.yo||0))*1e3-segSum(F):F.dur&&!F.pz?runS(F)+F.dur*6e4-segSum(F):Infinity,fMin=(F,end)=>Math.max(1,Math.round(fAct(F,end)/6e4));
 const fxMsg=(F,end,done)=>done?`✅ Finished focus: ${F.task} · ${fMin(F,end)} min (${hmT(F.t0)}–${hmT(end)})`:F.dur?`🎯 Starting focus: ${F.task} · ${F.dur} min (${hmT(F.t0)}–${hmT(fEnd(F))})`:`🎯 Starting focus: ${F.task} · open timer (from ${hmT(F.t0)})`;
-const tgMsg=(k,F,end)=>k=='s'?`🎯 Started: ${F.task} · ${F.yt?'3 × 50 min':F.dur?F.dur+' min':'open timer'}`:k=='r'?`▶️ Resumed: ${F.task} · ${fMin(F,Date.now())} min done`:k=='p'?`⏸ Paused: ${F.task} · ${fMin(F,Date.now())} min done`:k=='f'?`✅ Finished: ${F.task} · ${fMin(F,end)} min`:`❌ Cancelled: ${F.task} · ${Math.round(fAct(F,Date.now())/6e4)} min`;
+const tgMsg=(k,F,end)=>k=='s'?`🎯 Started: ${F.task} · ${F.yt?'3 × 50 min':F.dur?F.dur+' min':'open timer'}`:k=='r'?`▶️ Resumed: ${F.task} · ${fMin(F,Date.now())} min done`:k=='p'?`⏸ Paused: ${F.task} · ${fMin(F,Date.now())} min done`:k=='f'?`✅ Finished: ${F.task} · ${F.yt?Math.round((F.sm||0)/60):fMin(F,end)} min`:`❌ Cancelled: ${F.task} · ${Math.round(fAct(F,Date.now())/6e4)} min`;
 // one Telegram message per timer: each new state deletes the previous message
 // Telegram: max 2 messages a day. Message A = day log (plan + finished flows, edited in place).
 // Message B = live status of the current flow (each new state deletes the previous one).
@@ -803,7 +803,19 @@ async function tgState(k,F,end){const T=tg();if(!T.on||!T.chat||!(sb&&user))retu
   if(!r||!r.ok)r=await tgCall({text,del:D.bid||null});if(!r.id)return;
   D.bid=r.id;PR.tgd=D;savePR();
   if(FX&&FX.t0==id0&&!FX.pz&&FX.dur&&(k=='s'||k=='r'))sb.from('push_jobs').update({tg_del:r.id}).eq('user_id',user.id).eq('key','focus:'+FX.t0).then(()=>{})})}
-function tgFinished(F,end){const D=tgDay();D.done.push({t:F.task,m:fMin(F,end),a:hmT(F.t0),b:hmT(end)});PR.tgd=D;savePR();tgDayLog()}
+// Sung session: each study part is logged on its own as soon as it ends (breaks are not counted)
+// la = active seconds already counted, pw/pa/pn = study seconds, start and name of the part in progress, sm = study seconds logged
+const fWall=(F,ms)=>{for(const[a,b]of F.segs||[]){if(ms<=b-a)return a+ms;ms-=b-a}return runS(F)+ms};
+function ytLog(F,end,how){const now=Math.floor(fAct(F,end)/1e3),yo=F.yo||0,E=YT.end-YT.off,out=[];let la=F.la||0,pw=F.pw||0,pa=F.pa==null?null:F.pa,pn=F.pn,sm=F.sm||0;
+ const emit=min=>{if(pn&&pa!=null&&pw>=min){out.push({id:F.t0+':'+pa,t:F.task+' · '+pn,m:Math.max(1,Math.round(pw/60)),a:hmT(fWall(F,pa*1e3)),b:hmT(fWall(F,la*1e3))});sm+=pw}pw=0;pa=null};
+ while(la<now&&la+yo<E){let i=0;YT.ph.forEach((x,j)=>{if(la+yo>=x[0])i=j});const pe=(YT.ph[i+1]?YT.ph[i+1][0]:E)-yo,to=Math.min(now,pe);
+  if(YT.ph[i][2]){if(pa==null)pa=la;pn=YT.ph[i][1].replace(/^\S+ /,'');pw+=to-la}la=to;if(YT.ph[i][2]&&to==pe)emit(60)}
+ if(how=='end')emit(sm?60:1);else if(how=='leave')emit(60);
+ if(!out.length&&!how)return;Object.assign(F,{la,pw,pa,pn,sm});
+ if(out.length){const D=tgDay(),n=out.filter(x=>!D.done.some(y=>y.id==x.id));D.done.push(...n);PR.tgd=D}
+ if(FX===F&&how!='end'){ls('focus',FX);PR.fx=FX}
+ savePR();if(out.length)tgDayLog()}
+function tgFinished(F,end){if(F.yt)return ytLog(F,end,'end');const D=tgDay();D.done.push({t:F.task,m:fMin(F,end),a:hmT(F.t0),b:hmT(end)});PR.tgd=D;savePR();tgDayLog()}
 function fxJob(){if(FX.dur&&!FX.pz)pushJob('focus:'+FX.t0,fEnd(FX),'⏰ Focus block done',FX.task+' · '+FX.dur+' MIN. OPEN THE APP TO LOG IT.',tg().on?tgMsg('f',FX,fEnd(FX)):null,tgDay().bid)}
 function focusPause(){if(!FX)return;const now=Date.now();
  if(!FX.pz){if(FX.yt)ytCmd('pauseVideo');FX.segs=[...(FX.segs||[]),[runS(FX),now]];FX.pz=1;pushDrop('focus:'+FX.t0);sndStop();tgState('p',FX)}
@@ -859,7 +871,7 @@ function ytEnsure(){let w=$('#ytp');if(!FX||!FX.yt){if(w){const e=ytA();if(e){e.
 function ytJump(k){if(!FX||!FX.yt)return;const pos=ytPos(FX);let i=0;YT.ph.forEach((x,j)=>{if(pos>=x[0])i=j});
  let t=k=='next'?(YT.ph[i+1]?YT.ph[i+1][0]:YT.end-YT.off):k=='prev'?(pos-YT.ph[i][0]<20&&i>0?YT.ph[i-1][0]:YT.ph[i][0]):YT.ph[i][0];
  if(k=='next'&&!YT.ph[i+1]){focusEnd(false);return}
- FX.yo=(FX.yo||0)+(t-pos);ls('focus',FX);PR.fx=FX;savePR();ytQuiet();ytCmd('seekTo',[YT.off+t,true]);if(!FX.pz)ytCmd('playVideo');
+ ytLog(FX,Date.now(),t>=YT.ph[i][0]&&k!='next'?'stay':'leave');FX.yo=(FX.yo||0)+(t-pos);ls('focus',FX);PR.fx=FX;savePR();ytQuiet();ytCmd('seekTo',[YT.off+t,true]);if(!FX.pz)ytCmd('playVideo');
  toast(k=='next'?'Jumped to '+ytPhase(t).name:'Back to '+ytPhase(t).name);focusOverlay()}
 // progress parts: Sung = 5 real parts, timed = 5 or 15 min parts, open timer = the 4 quarters of the current hour
 function fxParts(){if(FX.yt)return YT.ph.map((x,i)=>(YT.ph[i+1]?YT.ph[i+1][0]:YT.end-YT.off)-x[0]);if(!FX.dur)return[900,900,900,900];const u=FX.dur<=30?5:15,L=[];for(let r=FX.dur;r>0;r-=u)L.push(Math.min(u,r)*60);return L}
@@ -872,7 +884,7 @@ ${fxBar()}${Y?`<div class="fxsl">${YT.ph.map((x,i)=>`<span style="flex:${PT[i]}"
 ${Y?'':`<div class="seg fxs">${[['off','🔇 Off'],['tick','⏱️ Tick'],['noise','🌊 Noise']].map(([k,l])=>`<button data-act="fsnd" data-v="${k}" class="${sndMode()==k?'on':''}">${l}</button>`).join('')}</div>`}${FX.pz&&NUD().pause?`<p class="mut" style="margin:0 0 10px">You'll get a reminder every minute to come back.</p>`:''}
 <div class="fxctl">${Y?'<button class="btn g rb" data-act="ytj" data-k="prev" title="Restart part">⏮</button>':''}<button class="btn" data-act="fpause">${FX.pz?'▶ Resume':'⏸ Pause'}</button>${Y?'<button class="btn g rb" data-act="ytj" data-k="next" title="Next part">⏭</button>':''}</div>
 <div class="fxsm"><button data-act="fstop">■ Finish</button><button data-act="fhide">Hide</button><button data-act="fcancel">Cancel</button></div></div>`;o.classList.add('open');o.classList.toggle('yt',!!FX.yt);focusTick();ytEnsure();if(!SND.node&&!FX.pz&&!FX.yt)sndStart()}
-function focusTick(){if(!FX)return;if(FX.yt){const pos=ytPos(FX);if(pos>=YT.end-YT.off&&!FX.pz){focusEnd(true);return}const P=ytPhase(pos),e=$('.fxph');if(e)e.textContent=P.name+' · total '+Math.floor(fAct(FX,Date.now())/6e4)+' min focused';
+function focusTick(){if(!FX)return;if(FX.yt){const pos=ytPos(FX);if(pos>=YT.end-YT.off&&!FX.pz){focusEnd(true);return}if(!FX.pz)ytLog(FX,Date.now());const P=ytPhase(pos),e=$('.fxph');if(e)e.textContent=P.name+' · total '+Math.floor(fAct(FX,Date.now())/6e4)+' min focused';
  const c=$('#focus .fxc'),L=Math.max(0,P.left);if(c)c.textContent=String(Math.floor(L/60)).padStart(2,'0')+':'+String(L%60).padStart(2,'0');
  const ci=YT.ph.findIndex(x=>x[1]==P.name);fxFill(pos);ytBreak(ci,pos-YT.ph[ci][0]);document.querySelectorAll('#focus .fxsl span').forEach((x,i)=>x.classList.toggle('on',i==ci));
  const pill=$('.fxpill');if(pill)pill.textContent=(FX.pz?'⏸ ':'')+P.name+' · '+Math.ceil(L/60)+' min';return}const act=fAct(FX,Date.now()),left=FX.dur?FX.dur*6e4-act:Infinity,up=!FX.dur;
@@ -884,7 +896,7 @@ function focusFillAll(F,end){const R=[...(F.segs||[])];if(!F.pz)R.push([runS(F),
 function focusFill(t0,t1){if(week!=monday())return 0;const d=todayIdx(),d0=new Date();d0.setHours(0,0,0,0);let n=0;
  for(let i=0;i<64;i++){const s0=d0.getTime()+(480+15*i)*6e4,s1=s0+9e5,ov=Math.min(t1,s1)-Math.max(t0,s0);if(ov>0&&!data.s[d+'-'+i]){data.s[d+'-'+i]=[FX.cat,FX.task.slice(0,40)];n++}}
  if(n)save();return n}
-function focusEnd(timeUp){if(!FX)return;if(FX.yt){const w=$('#ytp');if(w)w.remove()}nLast=Date.now();if(!timeUp)pushDrop('focus:'+FX.t0);if(PR.fx&&PR.fx.t0==FX.t0){PR.fx=null;savePR()}const fend=FX.pz?Date.now():Math.min(Date.now(),fEnd(FX)),fmsg=fxMsg(FX,fend,true);tgFinished(FX,fend);if(!timeUp){fxCopy(fmsg);tgState('f',FX,fend)}else{copyText(fmsg).then(ok=>{if(ok===false)throw 0;toast('Copied: '+fmsg.slice(0,40)+'…')}).catch(()=>{fxPend=fmsg})}const n=focusFillAll(FX,fend),F=FX;if(F.yt)F.pos=Math.floor(fAct(F,fend)/1e3)+(F.yo||0);FX=null;localStorage.removeItem('wtt:focus');
+function focusEnd(timeUp){if(!FX)return;if(FX.yt){const w=$('#ytp');if(w)w.remove()}nLast=Date.now();if(!timeUp)pushDrop('focus:'+FX.t0);if(PR.fx&&PR.fx.t0==FX.t0){PR.fx=null;savePR()}const fend=FX.pz?Date.now():Math.min(Date.now(),fEnd(FX)),fmsg=fxMsg(FX,fend,true);tgFinished(FX,fend);if(!timeUp){fxCopy(fmsg);tgState('f',FX,fend)}else{if(FX.yt)tgState('f',FX,fend);copyText(fmsg).then(ok=>{if(ok===false)throw 0;toast('Copied: '+fmsg.slice(0,40)+'…')}).catch(()=>{fxPend=fmsg})}const n=focusFillAll(FX,fend),F=FX;if(F.yt)F.pos=Math.floor(fAct(F,fend)/1e3)+(F.yo||0);FX=null;localStorage.removeItem('wtt:focus');
  sndStop();const o=$('#focus');if(o)o.classList.remove('open');
  if(timeUp)alarmOn();
  FX_LAST=F;render();
@@ -1409,7 +1421,7 @@ document.addEventListener('click',async e=>{
  else if(a=='fpause'){focusPause();nLast=Date.now()}
  else if(a=='fstop')focusEnd(false)
  else if(a=='fhide'){$('#focus').classList.remove('open');ytEnsure();if(phone()&&tab=='glass')tab='today';render()}
- else if(a=='fcancel'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Discard?';return}tgState('c',FX);sndStop();pushDrop('focus:'+FX.t0);if(PR.fx&&PR.fx.t0==FX.t0){PR.fx=null;savePR()}FX=null;ytEnsure();localStorage.removeItem('wtt:focus');$('#focus').classList.remove('open');render()}
+ else if(a=='fcancel'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Discard?';return}tgState('c',FX);if(FX.yt){const D=tgDay(),n=D.done.length;D.done=D.done.filter(x=>!String(x.id||'').startsWith(FX.t0+':'));if(D.done.length!=n){PR.tgd=D;savePR();tgDayLog()}}sndStop();pushDrop('focus:'+FX.t0);if(PR.fx&&PR.fx.t0==FX.t0){PR.fx=null;savePR()}FX=null;ytEnsure();localStorage.removeItem('wtt:focus');$('#focus').classList.remove('open');render()}
  else if(a=='fdone'){focusMark(+b.dataset.v);closeSheet();render()}
  else if(a=='fcopy')fxCopy(b.dataset.t)
  else if(a=='fcont'){const F=FX_LAST;if(F){FX={t0:Date.now(),dur:F.dur,task:F.task,cat:F.cat,ref:F.ref};if(F.yt){FX.yt=1;FX.yo=F.pos<YT.end-YT.off-60?F.pos:0}fxBegin();if(FX.yt)ytEnsure();closeSheet();render();focusOverlay()}}
