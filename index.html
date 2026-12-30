@@ -789,7 +789,7 @@ let tgBusy=Promise.resolve();
 const tgQ=fn=>tgBusy=tgBusy.then(fn).catch(()=>{});
 // one message per day: edit it; send a new one only if it does not exist (any more). Resolves true when Telegram has it
 function tgDayLog(){const T=tg();if(!T.on||!T.chat||!(sb&&user))return Promise.resolve(false);let ok=false;
- return tgQ(async()=>{const D=tgDay(),text=tgDayText(D);
+ return tgQ(async()=>{const D=tgDay(),text=tgDayText(D),pt=planOf(D.day);if(D.pt!==pt){D.pt=pt;PR.tgd=D;savePR()}
   if(D.aid){const r=await tgCall({edit:D.aid,text});if(r.ok){ok=true;return}if(!/not found|can't be edited|invalid/i.test(r.error||''))return}
   const pre=PR.tgp&&PR.tgp.day==D.day?PR.tgp.id:null,r=await tgCall({text,del:D.aid||pre});if(r.id){ok=true;D.aid=r.id;PR.tgd=D;if(pre)delete PR.tgp;savePR()}}).then(()=>ok)}
 // Send button: today's plan goes into the day log; a plan for another day is one separate message, replaced on resend and removed when that day's log starts
@@ -1479,6 +1479,11 @@ document.addEventListener('keydown',e=>{
  else if((e.key=='s'||e.key=='S')&&fs!==null){e.preventDefault();sameAs(fs,0)}
  else if((e.key=='Delete'||e.key=='Backspace')&&fs!==null){e.preventDefault();delete data.s[day+'-'+fs];save();render();scrollFs()}
 });
+// self-update: an app left open for days must not keep running old code. Never reloads during a running flow, an open sheet, typing or unsaved data
+async function selfUpdate(){try{if(!location.protocol.startsWith('http')||document.hidden||(FX&&!FX.pz)||ALM||$('#sheet').classList.contains('open')||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'')||ls('prd'))return;
+ const r=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}),lm=Date.parse(r.headers.get('last-modified')||'');if(!r.ok||!lm||lm<=Date.parse(document.lastModified)+2e3)return;
+ const g=ls('upd');if(g&&g.lm==lm&&Date.now()-g.at<9e5)return;ls('upd',{lm,at:Date.now()});location.reload()}catch(e){}}
+setInterval(selfUpdate,3e5);document.addEventListener('visibilitychange',()=>setTimeout(selfUpdate,1500));setTimeout(selfUpdate,8e3);
 (async()=>{
  if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js');
  if(sb){const{data:{session}}=await sb.auth.getSession();user=session?.user||null;
