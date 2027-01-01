@@ -718,7 +718,7 @@ function takePR(p){ls('prb',p);prAt=Date.now();if(cj(p)===cj(PR))return false;PR
 async function loadPR(){if(!(sb&&user))return;try{if(ls('prd')&&ls('prb'))return await savePR();const q=prSeq,{data:r,error}=await getPrefs();if(error||q!==prSeq)return;
  if(r&&r.prefs&&typeof r.prefs=='object'){if(takePR(r.prefs)){autoFill();fxAdopt();renderSoft()}localStorage.removeItem('wtt:prd')}}catch(x){}}
 // realtime can die silently when a phone sleeps, so also ask the server: every 5 s during a flow, every 10 s otherwise
-{let n=0;setInterval(()=>{if(!document.hidden&&(FX||++n%2==0))loadPR()},5e3)}
+{let n=0;setInterval(()=>{if(document.hidden?YA&&!YA.paused:FX||++n%2==0)loadPR()},5e3)}
 // before ending a flow, make sure it is still running elsewhere too (skipped if we synced a moment ago)
 async function fxFresh(fn){const t0=FX&&FX.t0;if(!t0)return;if(sb&&user&&Date.now()-prAt>2500)await Promise.race([loadPR(),new Promise(r=>setTimeout(r,2000))]);if(FX&&FX.t0===t0)fn()}
 function fxKill(t0){PR.fxe=[...(PR.fxe||[]).filter(x=>x!==t0),t0].slice(-20);if(PR.fx&&PR.fx.t0==t0)PR.fx=null;return savePR()}
