@@ -448,7 +448,7 @@ function sub(){if(!sb||!user||ch)return;const f='user_id=eq.'+user.id;
  ch=sb.channel('wtt-'+user.id)
   .on('postgres_changes',{event:'*',schema:'public',table:'slots',filter:f},p=>onRT('s',p))
   .on('postgres_changes',{event:'*',schema:'public',table:'plans',filter:f},p=>onRT('p',p))
-  .on('postgres_changes',{event:'*',schema:'public',table:'settings',filter:f},p=>{if(p.new&&p.new.cats&&!ls('cd')){cats=p.new.cats;ls('cats',cats)}if(p.new&&p.new.prefs&&typeof p.new.prefs=='object'&&!ls('prd')){PR=p.new.prefs;ls('prefs',PR);fxAdopt()}if(p.new&&typeof p.new.plan_tpl=='string'&&!ls('ptpd')){ptpl=p.new.plan_tpl;ls('ptpl',ptpl)}if(p.new&&Array.isArray(p.new.counters)&&!ls('ctd')){ctr=nc(p.new.counters);ls('ctr',ctr)}renderSoft()})
+  .on('postgres_changes',{event:'*',schema:'public',table:'settings',filter:f},p=>{if(p.new&&p.new.cats&&!ls('cd')){cats=p.new.cats;ls('cats',cats)}if(p.new&&p.new.prefs&&typeof p.new.prefs=='object'&&!ls('prd')&&takePR(p.new.prefs))fxAdopt();if(p.new&&typeof p.new.plan_tpl=='string'&&!ls('ptpd')){ptpl=p.new.plan_tpl;ls('ptpl',ptpl)}if(p.new&&Array.isArray(p.new.counters)&&!ls('ctd')){ctr=nc(p.new.counters);ls('ctr',ctr)}renderSoft()})
   .on('postgres_changes',{event:'*',schema:'public',table:'habits',filter:f},p=>onRT2('habits',p))
   .on('postgres_changes',{event:'*',schema:'public',table:'habit_days',filter:f},p=>onRT2('habit_days',p))
   .on('postgres_changes',{event:'*',schema:'public',table:'todos',filter:f},p=>onRT2('todos',p))
@@ -702,9 +702,26 @@ let PR=ls('prefs')||{};
 const AFD={on:false,days:[1,1,1,1,1,0,0],from:'08:15',to:'19:00',cat:0,note:''},EVD={on:true,at:'19:00'};
 const af=()=>({...AFD,...(PR.af||{})}),ev=()=>({...EVD,...(PR.ev||{})});
 const hm2m=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+(m||0)};
-async function savePR(){ls('prefs',PR);ls('prd',1);if(sb&&user){const{error}=await sb.from('settings').update({prefs:PR,updated_at:new Date().toISOString()}).eq('user_id',user.id);if(!error)localStorage.removeItem('wtt:prd')}}
-async function loadPR(){if(!(sb&&user))return;try{const{data:r,error}=await sb.from('settings').select('prefs').maybeSingle();if(error)return;
- if(ls('prd'))savePR();else if(r&&r.prefs&&typeof r.prefs=='object'){PR=r.prefs;ls('prefs',PR);autoFill();fxAdopt();renderSoft()}}catch(x){}}
+// Only the keys that changed since the last sync are sent; the database merges them (merge_prefs) and returns the result,
+// so an outdated device can't overwrite a newer one. 'prb' = last state known from the server, 'prd' = unsent changes.
+const cj=v=>JSON.stringify(v===undefined?null:v,(k,x)=>x&&typeof x=='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(y=>[y,x[y]])):x);
+let prQ=Promise.resolve(),prSeq=0,prAt=0;
+const rpcMerge=patch=>sb.rpc('merge_prefs',{patch}),getPrefs=()=>sb.from('settings').select('prefs').maybeSingle();
+function savePR(){prSeq++;ls('prefs',PR);ls('prd',1);if(!(sb&&user))return Promise.resolve();return prQ=prQ.then(pushPR).catch(()=>{})}
+async function pushPR(){const snap=JSON.parse(JSON.stringify(PR)),B=ls('prb')||{},patch={};
+ for(const k of new Set([...Object.keys(B),...Object.keys(snap)]))if(cj(B[k])!==cj(snap[k]))patch[k]=snap[k]===undefined?null:snap[k];
+ if(!Object.keys(patch).length){localStorage.removeItem('wtt:prd');return}
+ const{data,error}=await rpcMerge(patch);if(error||!data)return;ls('prb',data);prAt=Date.now();let left=0;const N={...data};
+ for(const k of Object.keys({...PR,...snap}))if(cj(PR[k])!==cj(snap[k])){N[k]=PR[k];left=1} // changed again while sending: keep
+ PR=N;ls('prefs',PR);if(!left)localStorage.removeItem('wtt:prd');fxAdopt()}
+function takePR(p){ls('prb',p);prAt=Date.now();if(cj(p)===cj(PR))return false;PR=p;ls('prefs',PR);return true}
+async function loadPR(){if(!(sb&&user))return;try{if(ls('prd')&&ls('prb'))return await savePR();const q=prSeq,{data:r,error}=await getPrefs();if(error||q!==prSeq)return;
+ if(r&&r.prefs&&typeof r.prefs=='object'){if(takePR(r.prefs)){autoFill();fxAdopt();renderSoft()}localStorage.removeItem('wtt:prd')}}catch(x){}}
+// realtime can die silently when a phone sleeps, so also ask the server: every 5 s during a flow, every 10 s otherwise
+{let n=0;setInterval(()=>{if(!document.hidden&&(FX||++n%2==0))loadPR()},5e3)}
+// before ending a flow, make sure it is still running elsewhere too (skipped if we synced a moment ago)
+async function fxFresh(fn){const t0=FX&&FX.t0;if(!t0)return;if(sb&&user&&Date.now()-prAt>2500)await Promise.race([loadPR(),new Promise(r=>setTimeout(r,2000))]);if(FX&&FX.t0===t0)fn()}
+function fxKill(t0){PR.fxe=[...(PR.fxe||[]).filter(x=>x!==t0),t0].slice(-20);if(PR.fx&&PR.fx.t0==t0)PR.fx=null;return savePR()}
 function autoFill(){const A=af();if(!A.on||week!=monday()||!cats[A.cat]||cats[A.cat].x)return;
  const d=todayIdx(),d0=new Date();d0.setHours(0,0,0,0);const from=Math.max(ls('aflast')||0,d0.getTime()),now=Date.now();
  let ch=0;if(A.days[d]){const a=hm2m(A.from),b=hm2m(A.to);
@@ -789,20 +806,16 @@ let tgBusy=Promise.resolve();
 const tgQ=fn=>tgBusy=tgBusy.then(fn).catch(()=>{});
 // one message per day: edit it; send a new one only if it does not exist (any more). Resolves true when Telegram has it
 function tgDayLog(){const T=tg();if(!T.on||!T.chat||!(sb&&user))return Promise.resolve(false);let ok=false;
- return tgQ(async()=>{const D=tgDay(),text=tgDayText(D),pt=planOf(D.day);if(D.pt!==pt){D.pt=pt;PR.tgd=D;savePR()}
+ return tgQ(async()=>{let D=tgDay();D.pt=planOf(D.day);PR.tgd=D;await savePR();D=tgDay();const text=tgDayText(D); // text is built after the merge, so it holds every device's flows
   if(D.aid){const r=await tgCall({edit:D.aid,text});if(r.ok){ok=true;return}if(!/not found|can't be edited|invalid/i.test(r.error||''))return}
-  const pre=PR.tgp&&PR.tgp.day==D.day?PR.tgp.id:null,r=await tgCall({text,del:D.aid||pre});if(r.id){ok=true;D.aid=r.id;PR.tgd=D;if(pre)delete PR.tgp;savePR()}}).then(()=>ok)}
+  const pre=PR.tgp&&PR.tgp.day==D.day?PR.tgp.id:null,r=await tgCall({text,del:D.aid||pre});if(r.id){ok=true;D=tgDay();D.aid=r.id;PR.tgd=D;if(pre)PR.tgp=null;await savePR()}}).then(()=>ok)}
 // Send button: today's plan goes into the day log; a plan for another day is one separate message, replaced on resend and removed when that day's log starts
 function tgPlan(d){const say=ok=>toast(ok?(d==tgDay().day?'Plan updated in Telegram':'Sent to Telegram'):'Telegram did not answer, try again');
  if(d==tgDay().day)return tgDayLog().then(say);let ok=false;
  return tgQ(async()=>{const o=PR.tgp&&PR.tgp.day==d?PR.tgp.id:null,r=await tgCall({text:`📅 ${fmtDate(d)}\n\n📋 PLAN\n${planOf(d)}`,del:o});if(r.id){ok=true;PR.tgp={day:d,id:r.id};savePR()}}).then(()=>say(ok))}
-async function tgState(k,F,end){const T=tg();if(!T.on||!T.chat||!(sb&&user))return;const id0=F.t0;
- if(k=='s'&&!tgDay().aid)await tgDayLog();
- return tgQ(async()=>{const D=tgDay(),text=tgMsg(k,F,end);let r=null; // one status message per day, edited in place
-  if(D.bid){r=await tgCall({edit:D.bid,text});if(!r.ok&&!/not found|can't be edited|invalid/i.test(r.error||''))return}
-  if(!r||!r.ok)r=await tgCall({text,del:D.bid||null});if(!r.id)return;
-  D.bid=r.id;PR.tgd=D;savePR();
-  if(FX&&FX.t0==id0&&!FX.pz&&FX.dur&&(k=='s'||k=='r'))sb.from('push_jobs').update({tg_del:r.id}).eq('user_id',user.id).eq('key','focus:'+FX.t0).then(()=>{})})}
+// status: every change is a new message (so the group is notified) and the server removes the previous one. Same key from two devices = sent once
+async function tgState(k,F,end){const T=tg();if(!T.on||!T.chat||!(sb&&user))return;const status=tgMsg(k,F,end),key=F.t0+':'+k+(k=='p'||k=='r'?':'+(F.segs||[]).length:'');
+ if(!tgDay().aid)await tgDayLog();return tgQ(async()=>{await savePR();await tgCall({status,key})})}
 // Sung session: each study part is logged on its own as soon as it ends (breaks are not counted)
 // la = active seconds already counted, pw/pa/pn = study seconds, start and name of the part in progress, sm = study seconds logged
 const fWall=(F,ms)=>{for(const[a,b]of F.segs||[]){if(ms<=b-a)return a+ms;ms-=b-a}return runS(F)+ms};
@@ -815,7 +828,7 @@ function ytLog(F,end,how){const now=Math.floor(fAct(F,end)/1e3),yo=F.yo||0,E=YT.
  if(out.length){const D=tgDay(),n=out.filter(x=>!D.done.some(y=>y.id==x.id));D.done.push(...n);PR.tgd=D}
  if(FX===F&&how!='end'){ls('focus',FX);PR.fx=FX}
  savePR();if(out.length)tgDayLog()}
-function tgFinished(F,end){if(F.yt)return ytLog(F,end,'end');const D=tgDay();D.done.push({t:F.task,m:fMin(F,end),a:hmT(F.t0),b:hmT(end)});PR.tgd=D;savePR();tgDayLog()}
+function tgFinished(F,end){if(F.yt)return ytLog(F,end,'end');const D=tgDay();const id=F.t0+':n';if(!D.done.some(x=>x.id==id))D.done.push({id,t:F.task,m:fMin(F,end),a:hmT(F.t0),b:hmT(end)});PR.tgd=D;savePR();tgDayLog()}
 function fxJob(){if(FX.dur&&!FX.pz)pushJob('focus:'+FX.t0,fEnd(FX),'⏰ Focus block done',FX.task+' · '+FX.dur+' MIN. OPEN THE APP TO LOG IT.',tg().on?tgMsg('f',FX,fEnd(FX)):null,tgDay().bid)}
 function focusPause(){if(!FX)return;const now=Date.now();
  if(!FX.pz){if(FX.yt)ytCmd('pauseVideo');FX.segs=[...(FX.segs||[]),[runS(FX),now]];FX.pz=1;pushDrop('focus:'+FX.t0);sndStop();tgState('p',FX)}
@@ -859,19 +872,45 @@ function ytBreak(ci,t){const w=$('#focus .fxtip');if(!w)return;const B=YBRK[ci];
  d.style.left=[f,100,100-f,0][k]+'%';d.style.top=[0,f,100,100-f][k]+'%';x.querySelectorAll('em').forEach((y,i)=>y.classList.toggle('on',i==k))}
 const ytPos=F=>Math.floor(fAct(F,Date.now())/1e3)+(F.yo||0);
 // local audio file (no YouTube, no ads)
-const ytA=()=>$('#ytp audio');
+// Two or three <audio> elements so a jump in the music can cross-fade. YA = the one you hear, XF.sp = silent spares.
+// iPhone ignores audio.volume, so there the fade runs through Web Audio, then a plain element takes over (Web Audio stops on a locked phone).
+let YA=null;const XF={sp:[],busy:0,at:0,ctx:null,vol:(()=>{try{const t=document.createElement('audio');t.volume=.5;return t.volume==.5}catch(e){return true}})()};
+const ytA=()=>YA,ytWant=()=>YT.off+fAct(FX,Date.now())/1e3+(FX.yo||0),zz=ms=>new Promise(r=>setTimeout(r,ms));
 function ytQuiet(){}
-function ytCmd(f,a){const e=ytA();if(!e)return;try{if(f=='pauseVideo')e.pause();else if(f=='playVideo')e.play().catch(()=>toast('Tap ▶ to start the audio'));else if(f=='seekTo')e.currentTime=a[0]}catch(x){}}
-setInterval(()=>{const e=ytA();if(!e||!FX||!FX.yt||FX.pz)return;const exp=YT.off+ytPos(FX);if(e.readyState>0&&Math.abs(e.currentTime-exp)>4)e.currentTime=exp;if(e.paused&&!e.ended)e.play().catch(()=>{})},3000); // keep audio in step with the timer
-function ytEnsure(){let w=$('#ytp');if(!FX||!FX.yt){if(w){const e=ytA();if(e){e.pause();e.removeAttribute('src');e.load()}w.remove()}return}
- if(!w){w=document.createElement('div');w.id='ytp';w.className='hid';document.body.appendChild(w);
-  const e=document.createElement('audio');e.src='sung.mp4';e.preload='auto';e.setAttribute('playsinline','');w.appendChild(e);
-  e.addEventListener('loadedmetadata',()=>{e.currentTime=YT.off+ytPos(FX);if(!FX.pz)e.play().catch(()=>toast('Tap ▶ to start the audio'))},{once:true});
+function ytMk(pre){const e=document.createElement('audio');e.src='sung.mp4';e.preload=pre||'auto';e.setAttribute('playsinline','');$('#ytp').appendChild(e);return e}
+function ytDrop(e){if(!e)return;try{e.pause();e.removeAttribute('src');e.load()}catch(x){}e.remove()}
+function ytKill(){const w=$('#ytp');if(w){w.querySelectorAll('audio').forEach(ytDrop);w.remove()}XF.sp=[];YA=null}
+function ytCmd(f,a){const e=YA;if(!e)return;try{if(f=='pauseVideo')$('#ytp').querySelectorAll('audio').forEach(x=>x.pause());else if(f=='playVideo')e.play().catch(()=>toast('Tap ▶ to start the audio'));else if(f=='seekTo')e.currentTime=a[0]}catch(x){}}
+// browsers only let a player make sound if a tap started it once: start the spares muted inside your taps
+function ytPrime(){if(!FX||!FX.yt||!YA)return;if(!XF.vol)try{XF.ctx=XF.ctx||new (window.AudioContext||window.webkitAudioContext)();XF.ctx.resume()}catch(e){return}
+ while(XF.sp.length<(XF.vol?1:2)){const e=ytMk('metadata');e.muted=true;XF.sp.push(e);e.play().then(()=>{if(XF.sp.includes(e))e.pause()}).catch(()=>{})}}
+document.addEventListener('click',()=>setTimeout(ytPrime,0));
+const ytGain=e=>{if(!e.g){const c=XF.ctx;e.g=c.createGain();c.createMediaElementSource(e).connect(e.g).connect(c.destination)}return e.g.gain};
+function ytLvl(e,v){if(XF.vol)e.volume=v;else ytGain(e).value=v}
+async function ytFade(e,a,b,ms){if(!XF.vol){const g=ytGain(e),t=XF.ctx.currentTime;g.cancelScheduledValues(t);g.setValueAtTime(a,t);g.linearRampToValueAtTime(b,t+ms/1e3);return zz(ms)}
+ const t=Date.now();for(;;){const k=Math.min(1,(Date.now()-t)/ms);e.volume=a+(b-a)*k;if(k==1)return;await zz(40)}}
+async function ytCue(e,t){e.playbackRate=1;for(let n=0;n<3;n++){e.currentTime=t()+(n?.1:.3);await e.play();for(let i=0;i<120&&(e.seeking||e.readyState<3);i++)await zz(100);if(e.seeking||e.readyState<3)throw 0;if(Math.abs(e.currentTime-t())<.5)return}}
+async function ytSwap(){if(XF.busy||!FX||!YA)return;XF.busy=1;XF.at=Date.now();const A=YA;let B=null,good=0;
+ try{if(A.paused){A.currentTime=ytWant();await A.play();return} // silent anyway: nothing to fade
+  B=XF.sp.shift()||(XF.vol?ytMk():null);if(!B)throw 0;const ok=()=>FX&&FX.yt&&!FX.pz&&YA===A&&B.isConnected;
+  if(!XF.vol){await Promise.race([XF.ctx.resume(),zz(1000)]);if(XF.ctx.state!='running')throw 0}
+  ytLvl(B,0);B.muted=false;await ytCue(B,ytWant);if(!ok())throw 0;YA=B;ytFade(A,1,0,3000);await ytFade(B,0,1,3000);ytDrop(A);good=1;
+  if(!XF.vol&&YA===B&&FX&&!FX.pz){const C=XF.sp.shift();if(C){try{C.muted=true;await ytCue(C,()=>B.currentTime);if(YA===B&&FX&&!FX.pz){YA=C;C.muted=false;await ytFade(B,1,0,200);ytDrop(B)}else ytDrop(C)}catch(x){ytDrop(C)}}}
+ }catch(x){if(B&&YA!==B)ytDrop(B);if(YA===A&&FX&&!FX.pz&&A.isConnected&&Math.abs(A.currentTime-ytWant())>30)A.currentTime=ytWant()} // no fade possible: only jump if it is far off
+ finally{XF.busy=0;if(good)XF.at=0;if(FX&&FX.pz)ytCmd('pauseVideo')}}
+// keep music and timer together: small gaps by playing 4% faster or slower (not audible), big ones by cross-fade
+function ytAlign(){const e=YA;if(!e||!FX||!FX.yt||FX.pz||XF.busy)return;if(e.g&&XF.ctx.state!='running')XF.ctx.resume().catch(()=>{});
+ const w=ytWant();if(w>=YT.end)return;if(e.paused){if(!e.ended&&e.readyState>0){e.currentTime=w;e.play().catch(()=>{})}return}if(e.seeking||e.readyState<2)return;
+ const d=e.currentTime-w,a=Math.abs(d);if(a>6){if(!document.hidden&&Date.now()-XF.at>15e3)ytSwap();return}const r=a>.7?(d<0?1.04:.96):a<.25?1:e.playbackRate;if(e.playbackRate!==r)e.playbackRate=r}
+setInterval(ytAlign,3000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(ytAlign,700)});
+function ytEnsure(){let w=$('#ytp');if(!FX||!FX.yt){if(w)ytKill();return}
+ if(!w){w=document.createElement('div');w.id='ytp';w.className='hid';document.body.appendChild(w);const e=YA=ytMk();
+  e.addEventListener('loadedmetadata',()=>{if(YA!==e||!FX)return;e.currentTime=ytWant();if(!FX.pz)e.play().catch(()=>toast('Tap ▶ to start the audio'))},{once:true});
   if(!FX.pz)e.play().catch(()=>{})}}
 function ytJump(k){if(!FX||!FX.yt)return;const pos=ytPos(FX);let i=0;YT.ph.forEach((x,j)=>{if(pos>=x[0])i=j});
  let t=k=='next'?(YT.ph[i+1]?YT.ph[i+1][0]:YT.end-YT.off):k=='prev'?(pos-YT.ph[i][0]<20&&i>0?YT.ph[i-1][0]:YT.ph[i][0]):YT.ph[i][0];
  if(k=='next'&&!YT.ph[i+1]){focusEnd(false);return}
- ytLog(FX,Date.now(),t>=YT.ph[i][0]&&k!='next'?'stay':'leave');FX.yo=(FX.yo||0)+(t-pos);ls('focus',FX);PR.fx=FX;savePR();ytQuiet();ytCmd('seekTo',[YT.off+t,true]);if(!FX.pz)ytCmd('playVideo');
+ ytLog(FX,Date.now(),t>=YT.ph[i][0]&&k!='next'?'stay':'leave');FX.yo=(FX.yo||0)+(t-pos);ls('focus',FX);PR.fx=FX;savePR();if(FX.pz)ytCmd('seekTo',[YT.off+t]);else ytSwap();
  toast(k=='next'?'Jumped to '+ytPhase(t).name:'Back to '+ytPhase(t).name);focusOverlay()}
 // progress parts: Sung = 5 real parts, timed = 5 or 15 min parts, open timer = the 4 quarters of the current hour
 function fxParts(){if(FX.yt)return YT.ph.map((x,i)=>(YT.ph[i+1]?YT.ph[i+1][0]:YT.end-YT.off)-x[0]);if(!FX.dur)return[900,900,900,900];const u=FX.dur<=30?5:15,L=[];for(let r=FX.dur;r>0;r-=u)L.push(Math.min(u,r)*60);return L}
@@ -896,7 +935,7 @@ function focusFillAll(F,end){const R=[...(F.segs||[])];if(!F.pz)R.push([runS(F),
 function focusFill(t0,t1){if(week!=monday())return 0;const d=todayIdx(),d0=new Date();d0.setHours(0,0,0,0);let n=0;
  for(let i=0;i<64;i++){const s0=d0.getTime()+(480+15*i)*6e4,s1=s0+9e5,ov=Math.min(t1,s1)-Math.max(t0,s0);if(ov>0&&!data.s[d+'-'+i]){data.s[d+'-'+i]=[FX.cat,FX.task.slice(0,40)];n++}}
  if(n)save();return n}
-function focusEnd(timeUp){if(!FX)return;if(FX.yt){const w=$('#ytp');if(w)w.remove()}nLast=Date.now();if(!timeUp)pushDrop('focus:'+FX.t0);if(PR.fx&&PR.fx.t0==FX.t0){PR.fx=null;savePR()}const fend=FX.pz?Date.now():Math.min(Date.now(),fEnd(FX)),fmsg=fxMsg(FX,fend,true);tgFinished(FX,fend);if(!timeUp){fxCopy(fmsg);tgState('f',FX,fend)}else{if(FX.yt)tgState('f',FX,fend);copyText(fmsg).then(ok=>{if(ok===false)throw 0;toast('Copied: '+fmsg.slice(0,40)+'…')}).catch(()=>{fxPend=fmsg})}const n=focusFillAll(FX,fend),F=FX;if(F.yt)F.pos=Math.floor(fAct(F,fend)/1e3)+(F.yo||0);FX=null;localStorage.removeItem('wtt:focus');
+function focusEnd(timeUp){if(!FX)return;ytKill();nLast=Date.now();if(!timeUp)pushDrop('focus:'+FX.t0);fxKill(FX.t0);const fend=FX.pz?Date.now():Math.min(Date.now(),fEnd(FX)),fmsg=fxMsg(FX,fend,true);tgFinished(FX,fend);if(!timeUp){fxCopy(fmsg);tgState('f',FX,fend)}else{tgState('f',FX,fend);copyText(fmsg).then(ok=>{if(ok===false)throw 0;toast('Copied: '+fmsg.slice(0,40)+'…')}).catch(()=>{fxPend=fmsg})}const n=focusFillAll(FX,fend),F=FX;if(F.yt)F.pos=Math.floor(fAct(F,fend)/1e3)+(F.yo||0);FX=null;localStorage.removeItem('wtt:focus');
  sndStop();const o=$('#focus');if(o)o.classList.remove('open');
  if(timeUp)alarmOn();
  FX_LAST=F;render();
@@ -914,10 +953,12 @@ function focusMark(v){const F=FX_LAST;if(!F||!F.ref)return;
  if(F.ref.sec&&week==monday()){const P=getP(todayIdx()),L=P.sec[F.ref.sec],it=L&&L.find(x=>x.id==F.ref.id);if(it){pSync(P,it,v);data.p[todayIdx()]=PFX+JSON.stringify(P);save()}}
  const x=F.ref.tid&&tOf(F.ref.tid);if(x&&(v==2)!==!!x.done_at)put2('todos',{...strip(x),done_at:v==2?new Date().toISOString():null})}
 function xpAdopt(){if(typeof PR.noxp=='boolean'&&PR.noxp!==noXP){noXP=PR.noxp;noXP?ls('noxp',1):localStorage.removeItem('wtt:noxp');document.body.classList.toggle('noxp',noXP);renderSoft()}}
-function fxAdopt(){xpAdopt();const r=PR.fx&&PR.fx.t0?PR.fx:null;
- if(r&&FX&&FX.t0===r.t0&&JSON.stringify(r)!==JSON.stringify(FX)){const wasP=FX.pz;FX=r;ls('focus',FX);if(FX.pz&&!wasP)sndStop();const o=$('#focus');if(o&&o.classList.contains('open'))focusOverlay();render();return}
- if(r&&(!FX||FX.t0!==r.t0)){FX=r;ls('focus',FX);if(Date.now()>=fEnd(FX))focusEnd(true);else{render();toast('🎯 Focus running from your other device')}}
- else if(!r&&FX&&FX.t0<Date.now()-5e3){FX=null;localStorage.removeItem('wtt:focus');sndStop();const o=$('#focus');if(o)o.classList.remove('open');render()}}
+function fxAdopt(){xpAdopt();const E=PR.fxe||[],r=PR.fx&&PR.fx.t0&&!E.includes(PR.fx.t0)?PR.fx:null,o=$('#focus');
+ if(r&&FX&&FX.t0===r.t0){if(cj(r)===cj(FX))return;const wasP=FX.pz;FX=r;ls('focus',FX);
+  if(FX.pz&&!wasP){sndStop();if(FX.yt)ytCmd('pauseVideo')}else if(!FX.pz&&wasP){if(FX.yt){ytCmd('seekTo',[YT.off+ytPos(FX)]);ytCmd('playVideo')}else sndStart()}
+  if(o&&o.classList.contains('open'))focusOverlay();render();return}
+ if(r){sndStop();ytKill();FX=r;ls('focus',FX);if(Date.now()>=fEnd(FX))focusEnd(true);else{render();toast('🎯 Focus running from your other device')}}
+ else if(FX&&(E.includes(FX.t0)||FX.t0<Date.now()-5e3)){FX=null;localStorage.removeItem('wtt:focus');sndStop();ytKill();if(o)o.classList.remove('open');render();toast('Flow was ended on your other device')}}
 function evCheck(){const E=ev();if(!E.on||FX||document.hidden)return;const n=new Date(),m=n.getHours()*60+n.getMinutes(),t=iso(n);
  if(m<hm2m(E.at)||ls('fauto')===t)return;if($('#sheet').classList.contains('open'))return;ls('fauto',t);focusSheet()}
 // ---- push notifications (server sends them via Supabase cron, so they arrive with the app closed) ----
@@ -1419,9 +1460,9 @@ document.addEventListener('click',async e=>{
  else if(a=='fsame'){const L=ls('flast');if(L&&L.task){FX={t0:Date.now(),dur:L.dur,task:L.task,cat:L.cat,ref:L.ref||null};if(L.yt){FX.yt=1;FX.yo=0}fxBegin();if(FX.yt)ytEnsure();closeSheet();render();focusOverlay()}}
  else if(a=='fgo')focusStart()
  else if(a=='fpause'){focusPause();nLast=Date.now()}
- else if(a=='fstop')focusEnd(false)
+ else if(a=='fstop')fxFresh(()=>focusEnd(false))
  else if(a=='fhide'){$('#focus').classList.remove('open');ytEnsure();if(phone()&&tab=='glass')tab='today';render()}
- else if(a=='fcancel'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Discard?';return}tgState('c',FX);if(FX.yt){const D=tgDay(),n=D.done.length;D.done=D.done.filter(x=>!String(x.id||'').startsWith(FX.t0+':'));if(D.done.length!=n){PR.tgd=D;savePR();tgDayLog()}}sndStop();pushDrop('focus:'+FX.t0);if(PR.fx&&PR.fx.t0==FX.t0){PR.fx=null;savePR()}FX=null;ytEnsure();localStorage.removeItem('wtt:focus');$('#focus').classList.remove('open');render()}
+ else if(a=='fcancel'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Discard?';return}fxFresh(()=>{tgState('c',FX);const D=tgDay();if(D.done.some(x=>String(x.id||'').startsWith(FX.t0+':'))){D.done=D.done.filter(x=>!String(x.id||'').startsWith(FX.t0+':'));D.rm=[...(D.rm||[]),String(FX.t0)];PR.tgd=D;tgDayLog()}sndStop();pushDrop('focus:'+FX.t0);fxKill(FX.t0);FX=null;ytKill();localStorage.removeItem('wtt:focus');$('#focus').classList.remove('open');render()})}
  else if(a=='fdone'){focusMark(+b.dataset.v);closeSheet();render()}
  else if(a=='fcopy')fxCopy(b.dataset.t)
  else if(a=='fcont'){const F=FX_LAST;if(F){FX={t0:Date.now(),dur:F.dur,task:F.task,cat:F.cat,ref:F.ref};if(F.yt){FX.yt=1;FX.yo=F.pos<YT.end-YT.off-60?F.pos:0}fxBegin();if(FX.yt)ytEnsure();closeSheet();render();focusOverlay()}}
